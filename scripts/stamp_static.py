@@ -3,7 +3,8 @@
 
 Builds a cache-busted copy of a static site.
   SRC  stays UNSTAMPED (edit / regenerate there as usual).
-  DIST is wiped and rebuilt: JS/CSS/font/image files become name.<hash8>.ext,
+  DIST must be new, empty or a previous build from SRC. It is rebuilt:
+       JS/CSS/font/image files become name.<hash8>.ext,
        every local reference in HTML/CSS/JS is rewritten, HTML names unchanged,
        old '?v=N' query strings removed. Writes DIST/stamp-manifest.json.
 Idempotent: always re-hashes from SRC, never stamps a stamped file.
@@ -11,6 +12,7 @@ Audio/video (mp3 etc.) are copied unchanged (large, rarely change).
 External URLs (http:, https:, //, data:) are never touched.
 """
 import hashlib, json, os, re, shutil, sys, posixpath
+from pathlib import Path
 
 STAMP = {'.js', '.css', '.woff', '.woff2', '.ttf', '.otf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.ico'}
 # Share image and the well-known favicon stay at fixed URLs (/og.png, /favicon.ico).
@@ -31,8 +33,30 @@ def files(src):
     return sorted(out)
 
 def main():
-    src, dist = sys.argv[1].rstrip('/'), sys.argv[2].rstrip('/')
+    if len(sys.argv) < 3 or not all(sys.argv[1:3]):
+        sys.exit('Usage: stamp_static.py SRC DIST')
+    src, target = map(Path, sys.argv[1:3])
+    repo = Path(__file__).resolve().parent.parent
+    src, dist = src.resolve(), target.resolve()
+    if not src.is_dir():
+        sys.exit(f'Source directory does not exist: {src}')
+    if (target.is_symlink() or src == dist or src in dist.parents or dist in src.parents
+            or dist == repo or dist in repo.parents or dist == Path.cwd()
+            or dist == repo / 'site' or repo / 'site' in dist.parents):
+        sys.exit(f'Unsafe build destination: {dist}')
     allf = files(src)
+    if not allf:
+        sys.exit(f'No source files to build in {src}')
+    if dist.exists():
+        if not dist.is_dir():
+            sys.exit(f'Destination is not a directory: {dist}')
+        if any(dist.iterdir()):
+            try:
+                manifest = json.loads((dist / 'stamp-manifest.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                sys.exit(f'Refusing to clear a non-build directory: {dist}')
+            if not isinstance(manifest, dict) or manifest.get('source') != str(src):
+                sys.exit(f'Destination is not a build from {src}: {dist}')
     fileset = set(allf)
     content = {f: open(os.path.join(src, f), 'rb').read() for f in allf}
     stampable = [f for f in allf if os.path.splitext(f)[1].lower() in STAMP and not ALREADY.search(f) and f not in STABLE]
