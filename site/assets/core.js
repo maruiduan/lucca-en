@@ -1,16 +1,22 @@
 /* lucca English · shared: storage, vocab SRS, speech, toast */
 (function(){
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const pending=new Map();
+const LS={
+  get(k,d){if(pending.has(k))return pending.get(k);try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));pending.delete(k);return true}catch(e){pending.set(k,v);return false}},
+  temporary(k){return pending.has(k)}
+};
 const DAY=864e5;
 const Vocab={
   key:'en.vocab.v1',
   all(){return LS.get(this.key,{})},
-  save(m){LS.set(this.key,m)},
+  save(m){return LS.set(this.key,m)},
+  temporary(){return LS.temporary(this.key)},
   has(w){return !!this.all()[w.toLowerCase()]},
   add(item){const m=this.all();const k=item.w.toLowerCase();if(m[k])return false;
-    m[k]=Object.assign({added:Date.now(),due:Date.now(),iv:0,ease:2.5,reps:0,lapses:0},item);this.save(m);return true},
-  remove(w){const m=this.all();delete m[w.toLowerCase()];this.save(m)},
-  due(){const now=Date.now();return Object.values(this.all()).filter(x=>x.due<=now).sort((a,b)=>a.due-b.due)},
+    m[k]=Object.assign({added:Date.now(),due:Date.now(),iv:0,ease:2.5,reps:0,lapses:0},item);return this.save(m)},
+  remove(w){const m=this.all();delete m[w.toLowerCase()];return this.save(m)},
+  due(items=Object.values(this.all()),now=Date.now()){return items.filter(x=>x.due<=now).sort((a,b)=>a.due-b.due)},
   /* SM-2 lite: g 0=忘了 1=模糊 2=记得 */
   grade(w,g){const m=this.all();const x=m[w.toLowerCase()];if(!x)return;
     if(g===0){x.lapses++;x.reps=0;x.iv=0;x.ease=Math.max(1.3,x.ease-0.2);x.due=Date.now()+10*60e3}
@@ -18,7 +24,7 @@ const Vocab={
       if(g===1){x.iv=x.iv?Math.max(1,Math.round(x.iv*1.2)):1;x.ease=Math.max(1.3,x.ease-0.15)}
       else{x.iv=x.reps===1?2:x.reps===2?5:Math.round(x.iv*x.ease);x.ease=Math.min(3,x.ease+0.05)}
       x.due=Date.now()+x.iv*DAY}
-    x.last=Date.now();m[x.w.toLowerCase()]=x;this.save(m);return x},
+    x.last=Date.now();m[x.w.toLowerCase()]=x;return this.save(m)?x:false},
   nextLabel(x,g){if(g===0)return'10分钟';let iv;if(g===1)iv=x.iv?Math.max(1,Math.round(x.iv*1.2)):1;else iv=x.reps===0?2:x.reps===1?5:Math.round(x.iv*x.ease);return iv+'天'}
 };
 let voice=null;

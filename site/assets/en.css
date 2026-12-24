@@ -294,7 +294,7 @@ body[data-step="0"] #bAB,body[data-step="1"] #bAB,body[data-step="4"] #bAB{displ
  .sent .t-en{font-size:21px;line-height:1.65}.sent .t-zh{font-size:16px}
  .panel .how{font-size:14px}
  .thumb{left:50%;right:auto;transform:translateX(-50%);bottom:16px;width:560px;border:1px solid var(--line);border-radius:20px;padding:6px}
- .loopchip{bottom:96px}.tocur{bottom:104px;right:calc(50% - 600px)}
+ .loopchip{bottom:96px}.tocur{bottom:104px;right:max(14px,calc(50% - 600px))}
  .toast{bottom:110px}
  .sheet{max-width:560px;left:50%;right:auto;transform:translate(-50%,105%);width:560px;border-radius:18px;bottom:96px}
  .sheet.open{transform:translate(-50%,0)}

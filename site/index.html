@@ -34,7 +34,11 @@ const T=[
  {n:3,href:'cuddy/',zh:'肢体语言塑造你自己',en:'Amy Cuddy · TED · 2012',d:'21 分钟 · 15 段',p:'语速适中，心理学词汇稍多。',live:true,slug:'cuddy',segs:15},
  {n:4,href:'robinson/',zh:'学校扼杀了创造力吗？',en:'Sir Ken Robinson · TED · 2006',d:'19 分钟 · 13 段',p:'英式口音、幽默故事多，换换耳朵；谈教育与创造力。',live:true,slug:'robinson',segs:13},
  {n:5,href:'feifei/',zh:'我们怎样教计算机看懂图片',en:'Fei-Fei Li · TED · 2015',d:'18 分钟 · 11 段',p:'和 AI 栏目呼应，科技词汇多，作为进阶。',live:true,slug:'feifei',segs:11}];
-const html=T.map(t=>{let prog='';if(t.live){const p=EN.LS.get('en.'+t.slug+'.p',{});const done=Object.values(p.done||{}).reduce((a,d)=>a+d.filter(Boolean).length,0),all=t.segs*5;prog='<div class="bar"><i style="width:'+(done/all*100)+'%"></i></div><div class="meta" style="margin-top:6px"><span class="note">已完成 '+done+' / '+all+' 步</span></div>'}
+function doneCount(t){const p=EN.LS.get('en.'+t.slug+'.p',{});let count=0;
+ if(!p||!p.done||typeof p.done!=='object'||Array.isArray(p.done))return 0;
+ for(let i=1;i<=t.segs;i++){const d=p.done[i];if(Array.isArray(d)&&d.length===5)count+=d.filter(x=>x===1||x===true).length}
+ return count}
+const html=T.map(t=>{let prog='';if(t.live){const done=doneCount(t),all=t.segs*5;prog='<div class="bar"><i style="width:'+(done/all*100)+'%"></i></div><div class="meta" style="margin-top:6px"><span class="note">已完成 '+done+' / '+all+' 步</span></div>'}
  return (t.live?'<a class="item" href="'+t.href+'">':'<div class="item soon">')+'<div class="num">'+t.n+'</div><div style="flex:1;min-width:0"><h3>'+t.zh+'</h3><div class="en">'+t.en+'</div><p>'+t.p+'</p><div class="meta">'+(t.live?'':'<span class="badge">即将上线</span>')+'<span class="badge">'+t.d+'</span></div>'+prog+'</div>'+(t.live?'</a>':'</div>')}).join('');
 document.getElementById('list').innerHTML=html;
 const n=Object.keys(EN.Vocab.all()).length;document.getElementById('vc').textContent=n||'';
