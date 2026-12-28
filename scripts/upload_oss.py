@@ -8,8 +8,12 @@ robots.txt, and sitemap.xml are sent again via x-oss-persistent-headers.
 JS, CSS, and media stay cache-only, matching the live objects.
 """
 from __future__ import annotations
-import base64, mimetypes, os, re, sys
+import base64, hashlib, json, mimetypes, os, re, sys
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit
+
+from stamp_static import REF
 
 HASHED = re.compile(r"\.[0-9a-f]{8}\.[A-Za-z0-9]+$")
 NOCACHE = {"index.html", "robots.txt", "sitemap.xml", "stamp-manifest.json", "favicon.ico", "favicon.svg", "og.png"}
@@ -114,10 +118,108 @@ def _self_check() -> None:
     assert "x-oss-persistent-headers" not in og and "x-oss-persistent-headers" not in ico
     print("upload header self-check ok")
 
+LESSONS = ("jobs", "urban", "cuddy", "robinson", "feifei")
+
+
+class Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.urls = []
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if name in ("src", "href", "poster") and value:
+                self.urls.append(value)
+
+
+def check_dist(dist: Path) -> None:
+    dist = dist.resolve()
+
+    def require(rel):
+        if not isinstance(rel, str) or not rel or Path(rel).is_absolute():
+            raise ValueError(f"invalid artifact path: {rel!r}")
+        path = dist / rel
+        if not path.resolve().is_relative_to(dist) or not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"missing or empty artifact: {rel}")
+        return path
+
+    manifest = json.loads(require("stamp-manifest.json").read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("assets"), dict):
+        raise ValueError("invalid stamp manifest")
+    assets = manifest["assets"]
+    pages = {"index.html", "vocab/index.html", *(f"{slug}/index.html" for slug in LESSONS)}
+    scripts = {"assets/core.js", "assets/player.js", "assets/lesson.js", "assets/en.css",
+               *(f"{slug}/data.js" for slug in LESSONS)}
+    audio = {slug: f"media/{slug}-ted.mp3" for slug in LESSONS}
+    audio["jobs"] = "media/jobs-2005.mp3"
+    for section, required in (("html", pages), ("other", set(audio.values()))):
+        entries = manifest.get(section)
+        if not isinstance(entries, list) or not required.issubset(entries):
+            raise ValueError(f"incomplete manifest: {section}")
+        for rel in entries:
+            require(rel)
+    if not scripts.issubset(assets):
+        raise ValueError(f"missing stamped assets: {scripts - assets.keys()}")
+    for src, rel in assets.items():
+        path = require(rel)
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()[:8]
+        stem, ext = os.path.splitext(src)
+        if rel != f"{stem}.{digest}{ext}":
+            raise ValueError(f"incorrect stamp for {src}: {rel}")
+
+    shared = {assets["assets/core.js"], assets["assets/en.css"]}
+    expected = {"index.html": shared | {f"{slug}/index.html" for slug in LESSONS},
+                "vocab/index.html": shared}
+    for slug in LESSONS:
+        expected[f"{slug}/index.html"] = shared | {
+            assets["assets/player.js"], assets["assets/lesson.js"], assets[f"{slug}/data.js"]
+        }
+
+    for path in dist.rglob("*"):
+        if path.suffix not in (".html", ".css", ".js"):
+            continue
+        owner = path.relative_to(dist).as_posix()
+        text = path.read_text(encoding="utf-8")
+        urls = []
+        if path.suffix == ".html":
+            parser = Links()
+            parser.feed(text)
+            urls.extend(parser.urls)
+            # Links constructed by the inline course list and vocabulary empty state.
+            urls.extend(re.findall(r"""\bhref\s*[:=]\s*['"]([^'"]+)['"]""", text))
+        if path.suffix == ".css":
+            urls.extend(re.findall(r"""url\(\s*['"]?([^'")\s]+)""", text))
+        # Include JS literals and inline assets recognized by the stamper.
+        urls.extend(m["p"] for m in REF.finditer(text))
+        resolved = set()
+        for url in set(urls):
+            parts = urlsplit(url)
+            if parts.scheme or parts.netloc or not parts.path:
+                continue
+            target = unquote(urlsplit(urljoin("/" + owner, url)).path).lstrip("/")
+            if not target or target.endswith("/"):
+                target += "index.html"
+            require(target)
+            resolved.add(target)
+        missing = expected.get(owner, set()) - resolved
+        if missing:
+            raise ValueError(f"{owner} missing references: {sorted(missing)}")
+
+    for slug, mp3 in audio.items():
+        data = require(assets[f"{slug}/data.js"]).read_text(encoding="utf-8")
+        lesson = json.loads(data.removeprefix("window.LESSON=").strip().removesuffix(";"))
+        if lesson.get("slug") != slug or urljoin(f"/{slug}/", lesson.get("audio", "")) != "/" + mp3:
+            raise ValueError(f"incorrect lesson or audio reference: {slug}")
+    print(f"Artifact check passed: {dist}")
+
+
 def main():
     if len(sys.argv) != 3:
-        raise SystemExit("usage: upload_oss.py DIST bucket-name")
+        raise SystemExit("usage: upload_oss.py DIST bucket-name | --check-dist DIST | --check")
+    if sys.argv[1] == "--check-dist":
+        return check_dist(Path(sys.argv[2]))
     dist, bucket_name = Path(sys.argv[1]), sys.argv[2]
+    check_dist(dist)
     ak = os.environ.get("OSS_ACCESS_KEY_ID") or ""
     sk = os.environ.get("OSS_ACCESS_KEY_SECRET") or ""
     if not ak or not sk:
@@ -140,4 +242,7 @@ if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "--check":
         _self_check()
     else:
-        main()
+        try:
+            main()
+        except (OSError, ValueError) as exc:
+            raise SystemExit(str(exc)) from exc

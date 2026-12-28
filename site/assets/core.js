@@ -7,12 +7,18 @@ const LS={
   temporary(k){return pending.has(k)}
 };
 const DAY=864e5;
+function validWord(x){return typeof x?.w==='string'&&x.w.trim().length>0}
 const Vocab={
   key:'en.vocab.v1',
-  all(){return LS.get(this.key,{})},
+  all(){
+    const m=LS.get(this.key,{});
+    if(!m||typeof m!=='object'||Array.isArray(m))return {};
+    for(const k of Object.keys(m))if(!validWord(m[k]))delete m[k];
+    return m
+  },
   save(m){return LS.set(this.key,m)},
   temporary(){return LS.temporary(this.key)},
-  has(w){return !!this.all()[w.toLowerCase()]},
+  has(w){return validWord(LS.get(this.key,{})?.[w.toLowerCase()])},
   add(item){const m=this.all();const k=item.w.toLowerCase();if(m[k])return false;
     m[k]=Object.assign({added:Date.now(),due:Date.now(),iv:0,ease:2.5,reps:0,lapses:0},item);return this.save(m)},
   remove(w){const m=this.all();delete m[w.toLowerCase()];return this.save(m)},
