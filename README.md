@@ -31,4 +31,23 @@ node --test tests/logic-regression.cjs
 
 覆盖数字词听写判分、麦克风权限等待取消/去重、录音停止异步状态隔离、切换页面抑制旧录音播放，以及录音失败释放麦克风。测试直接加载生产函数，以模拟媒体接口运行，不使用真实麦克风。
 
-可选完整浏览器回归：环境需安装 Playwright 并有 Chromium；设置 `CHROMIUM_PATH`（默认 `/usr/bin/chromium`），然后运行 `node tests/lesson-regression.cjs`。它检查听写编辑后重新核对、步骤/章节导航、进度恢复和全部课程的步骤渲染。此脚本不使用真实麦克风；云端受限环境如禁止 Chromium socket，应在可用的测试环境运行，不能将逻辑测试等同于浏览器测试通过。
+## 浏览器回归与产物检查
+
+需要 Node.js 20+（CI 使用 24.24.0）、Python 3.12。两个工作流都会检查源码与带哈希的构建产物。以下命令在仓库根目录运行，无需 OSS 凭据。
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+python3 scripts/upload_oss.py --check
+python3 tests/upload_oss_test.py
+python3 scripts/stamp_static.py site dist
+python3 scripts/upload_oss.py --check-dist dist
+npm run test:browser
+SITE_ROOT=dist npm run test:browser
+```
+
+已有 Chrome 时可跳过浏览器安装，在运行测试前设置 `export CHROMIUM_PATH=/usr/bin/google-chrome`。默认使用 Playwright 配套的 Chromium 和 `site/`。脚本自行启动本地 HTTP 服务，拦截外部请求。
+
+- `node tests/lesson-regression.cjs` 使用模拟播放器与麦克风，检查听写重判、录音和对比播放取消、异常进度恢复及五篇课程的全部步骤。
+- `node tests/e2e-regression.cjs` 使用本站 MP3，检查首页导航、播放和循环、字幕、听写、进度和生词跨标签页读取、损坏数据恢复以及手机和桌面布局。
+- `--check-dist` 检查页面、资源哈希、音频和本地引用。上传前会自动执行同样的检查。

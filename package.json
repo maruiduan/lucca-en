@@ -1,0 +1,11 @@
+{
+  "name": "lucca-en",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test:browser": "node tests/lesson-regression.cjs && node tests/e2e-regression.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}
