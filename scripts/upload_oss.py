@@ -22,7 +22,7 @@ def ctype(path: Path) -> str:
     types = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".js": "application/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
              ".svg": "image/svg+xml", ".png": "image/png", ".xml": "application/xml", ".txt": "text/plain; charset=utf-8",
-             ".mp3": "audio/mpeg", ".ico": "image/x-icon"}
+             ".mp3": "audio/mpeg", ".ico": "image/x-icon", ".woff2": "font/woff2"}
     return types.get(path.suffix.lower()) or (mimetypes.guess_type(path.name)[0] or "application/octet-stream")
 
 def cache_for(rel: str) -> str:
@@ -111,6 +111,8 @@ def _self_check() -> None:
     assert "x-oss-persistent-headers" not in js and "x-oss-persistent-headers" not in mp3
     assert js["Cache-Control"].endswith("immutable") and mp3["Cache-Control"].endswith("immutable")
     assert object_headers("index.html")["Cache-Control"] == "no-cache, must-revalidate"
+    font = object_headers("assets/fonts/english.deadbeef.woff2")
+    assert font["Content-Type"] == "font/woff2" and font["Cache-Control"].endswith("immutable")
     og = object_headers("og.png")
     ico = object_headers("favicon.ico")
     assert og["Content-Type"] == "image/png" and ico["Content-Type"] == "image/x-icon"
