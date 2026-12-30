@@ -35,17 +35,22 @@ async function initMedia(start){
   M.setRate(st.rate);M.on(e=>{st.playing=e==='play';updPlay();updSession()});window.__M=M;document.body.dataset.src=M.kind;initSession();tick();
 }
 // Only a user-selected position supersedes the pending restore. Loop seeks are automatic.
-function userSeek(t){st.interactionVersion++;M.seek(t)}
+function userSeek(t){
+  if(st.step===0){
+    if(t<=seg().s+0.5)st.listenFrom=t;
+    else if(t>M.time())st.listenFrom=null;
+  }
+  st.interactionVersion++;M.seek(t)}
 function play(){if(!M)return;stopExtras();
   if(!mediaReady){if(!st.interactionVersion)userSeek(initialTime)}
   else{const g=seg(),t=M.time();if(t>=g.e-0.05||t<g.s-0.5)userSeek(g.s)}
-  if(st.step===0)st.listenFrom=M.time();M.play()}
+  if(st.step===0&&st.listenFrom==null)st.listenFrom=M.time();M.play()}
 function pause(){stopExtras();M&&M.pause()}
 function playFrom(i,once,onOriginalEnd){if(!M)return;stopExtras();
   if(once&&(onOriginalEnd||(!st.repeat&&st.b==null))){
     st.stopAt=S[i].e;st.onStop=onOriginalEnd||null;st.comparing=!!onOriginalEnd}
   if(st.repeat&&!st.comparing){st.loopId=i;updLoopChip()}userSeek(S[i].s);M.play();setCur(i,true)}
-function playSeg(cb){if(!M)return;stopExtras();const g=seg();st.stopAt=g.e;st.onStop=cb||null;st.listenFrom=g.s;userSeek(g.s);M.play()}
+function playSeg(cb){if(!M)return;stopExtras();const g=seg();st.stopAt=g.e;st.onStop=cb||null;userSeek(g.s);M.play()}
 function updPlay(){$('#icPlay').innerHTML=st.playing?'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>';$('#bPlay').setAttribute('aria-label',st.playing?'暂停':'播放')}
 function inSeg(i){const g=seg();return Math.min(g.to,Math.max(g.from,i))}
 function idxAt(t){const g=seg();let lo=g.from,hi=g.to,r=lo;while(lo<=hi){const m=(lo+hi)>>1;if(S[m].s<=t+0.001){r=m;lo=m+1}else hi=m-1}return r}
@@ -190,13 +195,24 @@ $('#sents').addEventListener('click',e=>{
   if(w&&(st.step===2||st.step===3)){openWord(w.dataset.w,w.dataset.v,i);return}
   st.follow=true;
   if(st.step===1||st.step===3){playFrom(i,true);return}
-  if(st.step===0)st.listenFrom=null;
   playFrom(i,false)});
 
 /* ---------- sheets (word / word list / segments) ---------- */
+const sheet=$('#sheet'),background=$$('#stage,.lgrid,#toCur,#loopChip,#thumb');
+let sheetOpener;
+sheet.inert=true;
+sheet.setAttribute('aria-modal','true');
+sheet.setAttribute('aria-labelledby','sheetTitle');
 function openSheet(kind,html){if(M&&!M.paused()&&kind!=='segs'){st.resume=true;M.pause()}else if(kind!=='segs'&&!st.sheet)st.resume=false;
-  st.sheet=kind;$('#sheet').className='sheet open '+kind;$('#sheet').innerHTML=html;$('#sheetBg').classList.add('open')}
-function closeSheet(silent){if(!st.sheet)return;const was=st.sheet;st.sheet=null;$('#sheet').classList.remove('open');$('#sheetBg').classList.remove('open');$$('.w.sel').forEach(e=>e.classList.remove('sel'));
+  if(!st.sheet)sheetOpener=kind==='segs'?$('#bSegs'):document.activeElement;
+  st.sheet=kind;sheet.className='sheet open '+kind;sheet.innerHTML=html;$('#sheetBg').classList.add('open');
+  sheet.querySelector('.sh-h,.word-big').id='sheetTitle';
+  background.forEach(el=>el.inert=true);sheet.inert=false;sheet.scrollTop=0;
+  sheet.querySelector('button').focus({preventScroll:true})}
+function closeSheet(silent){if(!st.sheet)return;const was=st.sheet;st.sheet=null;sheet.classList.remove('open');$('#sheetBg').classList.remove('open');$$('.w.sel').forEach(e=>e.classList.remove('sel'));
+  sheet.inert=true;background.forEach(el=>el.inert=false);
+  if(sheetOpener?.isConnected)sheetOpener.focus({preventScroll:true});
+  sheetOpener=null;
   if(!silent&&st.resume&&was!=='segs'&&M){st.resume=false;M.play()}st.resume=false}
 /* keep the tapped sentence visible above the sheet */
 function keepAbove(i){requestAnimationFrame(()=>{const el=$('#s'+i),sh=$('#sheet');if(!el)return;const r=el.getBoundingClientRect(),top=innerHeight-sh.getBoundingClientRect().height;if(r.bottom>top-8||r.top<topH()){autoScroll=true;scrollTo({top:scrollY+r.top-topH()-12,behavior:'smooth'});setTimeout(()=>autoScroll=false,700)}})}
@@ -218,7 +234,14 @@ function openWordList(i){const g=seg(),seen=new Set();const ws=(S[i].en.match(/[
   openSheet('list','<div class="grab"></div><div class="wh"><h3 class="sh-h">这句里的词 · 点一个看释义</h3><button class="shx" id="shX" aria-label="关闭">✕</button></div><div class="wlist">'+ws.map(w=>{const v=vocabFor(w,g);return '<button data-w="'+esc(w)+'"'+(v?' data-v="'+esc(v.w)+'" class="v"':'')+'>'+esc(w)+'</button>'}).join('')+'</div>');
   $('#shX').onclick=()=>closeSheet();$$('.wlist button').forEach(b=>b.onclick=()=>{const keep=st.resume;openWord(b.dataset.w,b.dataset.v,i);st.resume=keep});keepAbove(i)}
 $('#sheetBg').onclick=()=>closeSheet();
-addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+addEventListener('keydown',e=>{
+  if(!st.sheet)return;
+  if(e.key==='Escape')return closeSheet();
+  if(e.key!=='Tab')return;
+  const controls=$$('#sheet button:not(:disabled),#sheet a[href]'),first=controls[0],last=controls.at(-1);
+  if(!sheet.contains(document.activeElement)||document.activeElement===(e.shiftKey?first:last)){
+    e.preventDefault();(e.shiftKey?last:first)?.focus()}
+});
 (function(){let y0=null;const sh=$('#sheet');sh.addEventListener('touchstart',e=>{y0=e.touches[0].clientY},{passive:true});sh.addEventListener('touchmove',e=>{if(y0!=null&&e.touches[0].clientY-y0>60&&sh.scrollTop<=0){closeSheet();y0=null}},{passive:true})})();
 function updVCount(){const n=Object.keys(Vocab.all()).length;$('#vCount').textContent=n?' '+n:''}
 
@@ -229,7 +252,7 @@ function nextBar(k){const g=seg(),last=st.seg>=SEG.length-1;
 function bindNext(k){$('#nextStep').onclick=()=>{pause();window.speechSynthesis?.cancel();markDone(k,false);
   if(k<4){selStep(k+1)}else if(st.seg<SEG.length-1){toast('第 '+seg().n+' 段完成！');selSeg(st.seg+1)}else{resetLoops();toast('全部 '+SEG.length+' 段都学完了！去生词本复习吧');renderSegs()}}}
 function renderPanel(){const g=seg(),k=st.step,el=$('#panel');
-  const head=(t,how)=>'<h3>'+t+'<span class="pos">第 '+g.n+' 段 · 步骤 '+(k+1)+'/5</span></h3><div class="how">'+how+'</div>';
+  const head=(t,how)=>'<h2>'+t+'<span class="pos">第 '+g.n+' 段 · 步骤 '+(k+1)+'/5</span></h2><div class="how">'+how+'</div>';
   if(k===0){const n=P.listens[g.n]||0;
     el.innerHTML=head('第一步 · 盲听','不看字幕，先完整听两遍，只抓大意：谁、发生了什么、他想说明什么。听不懂的地方先放过。')+
      '<div class="row"><button class="btn pri" id="pSeg">▶ 播放本段（'+fmt(g.e-g.s)+'）</button><span class="counter">已听 <b id="lc">'+n+'</b> 遍</span></div>'+
@@ -396,7 +419,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveOnHide(
 addEventListener('pagehide',saveOnHide);
 
 /* keyboard (desktop) */
-addEventListener('keydown',e=>{if(/TEXTAREA|INPUT/.test(e.target.tagName)||st.sheet)return;if(e.code==='Space'){e.preventDefault();$('#bPlay').click()}else if(e.key==='ArrowLeft')$('#bPrev').click();else if(e.key==='ArrowRight')$('#bNext').click();else if(e.key==='r')$('#bRep').click()});
+addEventListener('keydown',e=>{
+  if(st.sheet||e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.target.isContentEditable||
+     e.target.closest?.('input,textarea,select,audio[controls],video[controls],[role="slider"]'))return;
+  if(e.code==='Space'&&e.target.closest?.('button,a[href],summary,[role="button"],[role="link"]'))return;
+  if(e.code==='Space'){e.preventDefault();$('#bPlay').click()}else if(e.key==='ArrowLeft')$('#bPrev').click();else if(e.key==='ArrowRight')$('#bNext').click();else if(e.key==='r')$('#bRep').click()});
 new ResizeObserver(()=>{document.documentElement.style.setProperty('--stage-h',topH()+'px');document.documentElement.style.setProperty('--bar-h',barH()+'px')}).observe($('#stage'));
 
 /* boot */
