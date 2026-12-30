@@ -159,6 +159,21 @@ function lessonPage(progress) {
       bar.onpointermove({clientX:100*(t-g.s)/(g.e-g.s)});bar.onpointerup();
     }};
 }
+test('blind listening rejects forward scrubs and sentence jumps, and credits a continuous restart once',async()=>{
+  const p=lessonPage({step:0}),{$,SEG,P}=p,g=SEG[0];
+  await p.loadMedia();
+  for(const skip of [()=>p.scrub(g.e-0.25),()=>$('#bNext').click(),()=>p.playFrom(g.to,false)]){
+    $('#pSeg').click();
+    skip();p.frameAt(g.e);
+    assert.equal(P.listens[g.n]||0,0);
+  }
+  $('#pSeg').click();
+  p.scrub(g.e-2);p.scrub(g.s+0.1);
+  p.frameAt((g.s+g.e)/2);
+  $('#bPlay').click();$('#bPlay').click();
+  p.frameAt(g.e);p.frameAt(g.e);
+  assert.equal(P.listens[g.n],1);
+});
 test('pause and scrub release the old stop while dictation and shadowing still stop at sentence end',async()=>{
   for(const [step,button] of [[1,'#dPlay'],[3,'#sOrig']]){
     const p=lessonPage({step}),{st,S,media,$}=p;
