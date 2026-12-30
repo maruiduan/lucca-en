@@ -9,10 +9,10 @@ JS, CSS, and media stay cache-only, matching the live objects.
 """
 from __future__ import annotations
 import base64, hashlib, json, mimetypes, os, re, sys
-from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
+from site_html import SitePage
 from stamp_static import REF
 
 HASHED = re.compile(r"\.[0-9a-f]{8}\.[A-Za-z0-9]+$")
@@ -22,7 +22,7 @@ def ctype(path: Path) -> str:
     types = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".js": "application/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
              ".svg": "image/svg+xml", ".png": "image/png", ".xml": "application/xml", ".txt": "text/plain; charset=utf-8",
-             ".mp3": "audio/mpeg", ".ico": "image/x-icon"}
+             ".mp3": "audio/mpeg", ".ico": "image/x-icon", ".woff2": "font/woff2"}
     return types.get(path.suffix.lower()) or (mimetypes.guess_type(path.name)[0] or "application/octet-stream")
 
 def cache_for(rel: str) -> str:
@@ -111,6 +111,8 @@ def _self_check() -> None:
     assert "x-oss-persistent-headers" not in js and "x-oss-persistent-headers" not in mp3
     assert js["Cache-Control"].endswith("immutable") and mp3["Cache-Control"].endswith("immutable")
     assert object_headers("index.html")["Cache-Control"] == "no-cache, must-revalidate"
+    font = object_headers("assets/fonts/english.deadbeef.woff2")
+    assert font["Content-Type"] == "font/woff2" and font["Cache-Control"].endswith("immutable")
     og = object_headers("og.png")
     ico = object_headers("favicon.ico")
     assert og["Content-Type"] == "image/png" and ico["Content-Type"] == "image/x-icon"
@@ -119,17 +121,6 @@ def _self_check() -> None:
     print("upload header self-check ok")
 
 LESSONS = ("jobs", "urban", "cuddy", "robinson", "feifei")
-
-
-class Links(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.urls = []
-
-    def handle_starttag(self, tag, attrs):
-        for name, value in attrs:
-            if name in ("src", "href", "poster") and value:
-                self.urls.append(value)
 
 
 def check_dist(dist: Path) -> None:
@@ -182,11 +173,11 @@ def check_dist(dist: Path) -> None:
         text = path.read_text(encoding="utf-8")
         urls = []
         if path.suffix == ".html":
-            parser = Links()
-            parser.feed(text)
-            urls.extend(parser.urls)
-            # Links constructed by the inline course list and vocabulary empty state.
-            urls.extend(re.findall(r"""\bhref\s*[:=]\s*['"]([^'"]+)['"]""", text))
+            page = SitePage(text)
+            urls.extend(page.urls)
+            urls.extend(t["href"] for t in page.talks)
+            # Include literal links in JS (e.g. the vocabulary empty state), excluding interpolations.
+            urls.extend(re.findall(r"""\bhref\s*[:=]\s*['"](?!\$\{)([^'"]+)['"]""", text))
         if path.suffix == ".css":
             urls.extend(re.findall(r"""url\(\s*['"]?([^'")\s]+)""", text))
         # Include JS literals and inline assets recognized by the stamper.

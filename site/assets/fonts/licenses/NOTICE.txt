@@ -1,0 +1,17 @@
+Lucca English Regular
+Subset of Andika Regular 6.101, Copyright (c) 2004-2022 SIL International
+(http://www.sil.org/), with Reserved Font Names "Andika" and "SIL".
+https://github.com/silnrsi/font-andika/releases/tag/v6.101
+The subset contains Latin, punctuation and phonetic symbols for these lessons.
+See andika/OFL.txt.
+
+Lucca Title Regular
+Subset of Noto Serif SC 2.003, instantiated at weight 400.
+(c) 2017-2024 Adobe (http://www.adobe.com/).
+Copyright 2012 Google Inc. All Rights Reserved.
+https://github.com/google/fonts/tree/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoserifsc
+The subset contains the characters in the Chinese page titles.
+See noto-serif-sc/OFL.txt.
+
+Both derivatives have been renamed and converted to WOFF2 for this site.
+Both are distributed under the SIL Open Font License, Version 1.1.
