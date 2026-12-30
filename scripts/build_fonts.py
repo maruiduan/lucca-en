@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import io
 import json
-import re
 import string
 import unicodedata
 from pathlib import Path
@@ -14,6 +13,11 @@ from zipfile import ZipFile
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
+
+if __package__:
+    from .site_html import SitePage
+else:
+    from site_html import SitePage
 
 HERE = Path(__file__).resolve().parent
 SITE = HERE.parent / "site"
@@ -38,17 +42,20 @@ def source(cache, name):
 
 
 def characters():
-    # Include the whole keyboard alphabet for dictation, even rare capitals.
-    english = [string.ascii_letters, string.digits, " ’‘·"]
+    # Dictation accepts every printable ASCII character, independent of the speeches.
+    english = [string.ascii_letters, string.digits, string.punctuation, " ’‘·"]
     titles = []
-    for page in sorted(SITE.rglob("index.html")):
-        html = page.read_text(encoding="utf-8")
-        titles.extend(re.findall(r"<h1>([^<]+)</h1>", html))
-        if page == SITE / "index.html":
-            titles.extend(re.findall(r"\bzh:'([^']+)'", html))
-            english.extend(re.findall(r"\ben:'([^']+)'", html))
-        else:
-            english.extend(re.findall(r'<div class="en"[^>]*>([^<]+)</div>', html))
+    for path in sorted(SITE.rglob("index.html")):
+        page = SitePage(path.read_text(encoding="utf-8"))
+        if not page.title or (path.with_name("data.js").exists() and not page.byline):
+            raise ValueError(f"Missing heading or lesson byline in {path}")
+        titles.append(page.title)
+        english.append(page.byline)
+        if path == SITE / "index.html":
+            if not page.talks:
+                raise ValueError(f"Missing speech catalogue in {path}")
+            titles.extend(t["zh"] for t in page.talks)
+            english.extend(t["en"] for t in page.talks)
     for path in sorted(SITE.glob("*/data.js")):
         lesson = json.loads(path.read_text(encoding="utf-8").removeprefix("window.LESSON=").strip().removesuffix(";"))
         english.extend(s["en"] for s in lesson["sentences"])

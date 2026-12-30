@@ -40,14 +40,17 @@ var _hmt = _hmt || [];
  <footer class="foot">进度和生词保存在这台设备的浏览器里，无需登录。</footer>
 </main>
 <script src="assets/core.js"></script>
+<script type="application/json" id="talks">
+[
+ {"href":"jobs/","zh":"乔布斯：斯坦福毕业演讲","en":"Steve Jobs · Stanford · 2005","minutes":15,"slug":"jobs","segs":9},
+ {"href":"urban/","zh":"拖延症患者的内心世界","en":"Tim Urban · TED · 2016","minutes":14,"slug":"urban","segs":10},
+ {"href":"cuddy/","zh":"肢体语言塑造你自己","en":"Amy Cuddy · TED · 2012","minutes":21,"slug":"cuddy","segs":15},
+ {"href":"robinson/","zh":"学校扼杀了创造力吗？","en":"Sir Ken Robinson · TED · 2006","minutes":19,"slug":"robinson","segs":13},
+ {"href":"feifei/","zh":"我们怎样教计算机看懂图片","en":"Fei-Fei Li · TED · 2015","minutes":18,"slug":"feifei","segs":11}
+]
+</script>
 <script>
-const T=[
- {href:'jobs/',zh:'乔布斯：斯坦福毕业演讲',en:'Steve Jobs · Stanford · 2005',minutes:15,slug:'jobs',segs:9},
- {href:'urban/',zh:'拖延症患者的内心世界',en:'Tim Urban · TED · 2016',minutes:14,slug:'urban',segs:10},
- {href:'cuddy/',zh:'肢体语言塑造你自己',en:'Amy Cuddy · TED · 2012',minutes:21,slug:'cuddy',segs:15},
- {href:'robinson/',zh:'学校扼杀了创造力吗？',en:'Sir Ken Robinson · TED · 2006',minutes:19,slug:'robinson',segs:13},
- {href:'feifei/',zh:'我们怎样教计算机看懂图片',en:'Fei-Fei Li · TED · 2015',minutes:18,slug:'feifei',segs:11}
-];
+const T=JSON.parse(document.getElementById('talks').textContent);
 function progress(t){
  const saved=EN.LS.get('en.'+t.slug+'.p',{})?.done;
  const segments=Array.from({length:t.segs},(_,i)=>{
@@ -60,9 +63,9 @@ function progress(t){
   <div class="bar" aria-hidden="true">${ticks}</div></div>`;
 }
 document.getElementById('list').innerHTML=T.map((t,i)=>`
- <a class="item" href=${t.href}>
+ <a class="item" href="${EN.esc(t.href)}">
   <span class="num">${String(i+1).padStart(2,'0')}</span>
-  <div class="entry"><h3>${t.zh}</h3><div class="en" lang="en">${t.en}</div></div>
+  <div class="entry"><h3>${EN.esc(t.zh)}</h3><div class="en" lang="en">${EN.esc(t.en)}</div></div>
   <span class="duration">${t.minutes} 分钟 · ${t.segs} 段</span>
   ${progress(t)}
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>

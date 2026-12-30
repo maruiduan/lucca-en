@@ -2,6 +2,18 @@
 const assert = require('node:assert/strict');
 const run = require('./browser.cjs');
 
+async function visibleInLesson(page, selectors) {
+  const clipped = await page.evaluate(selectors => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect();
+    const pane = box('.lgrid');
+    return selectors.filter(selector => {
+      const r = box(selector);
+      return !r.height || r.top < pane.top || r.bottom > pane.bottom;
+    });
+  }, selectors);
+  assert.deepEqual(clipped, [], 'lesson controls or sentence outside the mobile pane');
+}
+
 run(async (page, base) => {
   await page.addInitScript(() => {
     window.testMedia = {requests: 0, starts: 0, stops: 0, pending: [], defer: false};
@@ -16,9 +28,26 @@ run(async (page, base) => {
       stop() {this.state='inactive';setTimeout(() => {this.ondataavailable({data:new Blob(['test'])});this.onstop();}, 40);}
     };
   });
+  await page.setViewportSize({width:390, height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(base + '/jobs/?src=mock');
   await page.waitForFunction(() => window.__M && window.__lesson);
+  await page.click('#tabs [data-k="2"]');
+  await page.evaluate(() => document.fonts.ready);
+  await page.click('#bPlay');
+  await visibleInLesson(page, ['#vchips', '#nextStep', '#s0']);
+  await page.click('#s0 .w.v');
+  await page.waitForFunction(() => document.querySelector('#s0').getBoundingClientRect().bottom <=
+    document.querySelector('#sheet').getBoundingClientRect().top - 8);
+  await page.click('#shX');
+  await page.click('#tabs [data-k="3"]');
+  await page.click('#sOrig');
+  await visibleInLesson(page, ['#shBig', '#sRec', '#sCmp']);
+  console.log('PASS mobile reading, word drawer and shadowing controls during playback');
+
   await page.evaluate(() => {__lesson.S[0].en='I was eighteen.';__lesson.selStep(1);});
+  assert.ok(await page.getByRole('textbox', {name:'听写英文'}).evaluate(el =>
+    el.matches(':lang(zh-CN)') && getComputedStyle(el).fontFamily.includes('Lucca English')));
   await page.locator('#dIn').fill('I was eighteen.'); await page.locator('#dChk').click();
   assert.match(await page.locator('#dRes').innerText(), /100%/);
   await page.locator('#dIn').fill('I was 18.');
@@ -48,11 +77,14 @@ run(async (page, base) => {
 
   await page.evaluate(() => {__lesson.selSeg(0);__lesson.selStep(3);});
   await page.locator('#sCmp').click();
+  await visibleInLesson(page, ['#shBig', '#sRec', '#sCmp']);
   await page.evaluate(() => {__lesson.st.onStop();__lesson.selStep(2);window.playedMine=0;HTMLMediaElement.prototype.play=function(){playedMine++;return Promise.resolve()};});
   await page.waitForTimeout(450);
   assert.equal(await page.evaluate(() => playedMine), 0, 'navigation must cancel queued comparison audio');
   console.log('PASS delayed comparison cancellation');
 
+  await page.setViewportSize({width:1280, height:800});
+  await page.emulateMedia({reducedMotion:'no-preference'});
   // Seed outside the lesson so its pagehide save cannot overwrite the fixture.
   await page.goto(base + "/");
   await page.evaluate(() => localStorage.setItem('en.jobs.p',JSON.stringify({seg:-5,step:88,done:{1:'corrupt'}})));

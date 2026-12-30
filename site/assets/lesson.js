@@ -87,9 +87,14 @@ function setCur(i,force){
 // The transcript shares the exercise scroller on phones and has its own on desktop.
 function scrollToSent(el,bottom=Infinity){
   const pane=transcriptPane(),view=pane.getBoundingClientRect(),r=el.getBoundingClientRect();
-  if(r.top<view.top||r.bottom>Math.min(view.bottom,bottom)){
-    pane.scrollTo({top:pane.scrollTop+r.top-view.top-8,behavior:scrollBehavior()});
+  const limit=Math.min(view.bottom,bottom);
+  if(r.top>=view.top&&r.bottom<=limit)return;
+  let shift=r.top-view.top-8;
+  // While the exercise is still on screen, reveal just the missing lines below it.
+  if(!wide()&&!st.sheet&&r.bottom>limit&&$('#panel').getBoundingClientRect().bottom>view.top){
+    shift=Math.min(shift,r.bottom-limit+8);
   }
+  pane.scrollTo({top:pane.scrollTop+shift,behavior:scrollBehavior()});
 }
 function followCurrent(){
   if(!st.playing||!st.follow||!followOK())return;
@@ -255,8 +260,12 @@ function closeSheet(silent){if(!st.sheet)return;const was=st.sheet;st.sheet=null
 /* keep the tapped sentence visible above the sheet */
 function keepAbove(i){
   requestAnimationFrame(()=>{
-    const el=$('#s'+i);
-    if(el&&st.sheet)scrollToSent(el,sheet.offsetTop-8);
+    const el=$('#s'+i),sh=$('#sheet');
+    if(!el||!sh||!st.sheet)return;
+    // The opening translateY is still in flight. Use the drawer's final viewport edge.
+    const transform=getComputedStyle(sh).transform;
+    const dy=transform==='none'?0:new DOMMatrixReadOnly(transform).m42;
+    scrollToSent(el,sh.getBoundingClientRect().top-dy-8);
   });
 }
 const vocabWarning='生词本保存失败，更改仅在当前页面暂存';
@@ -307,7 +316,7 @@ function renderPanel(){const g=seg(),k=st.step,el=$('#panel');
   else if(k===1){const ids=segIds(g);if(st.dictId==null||st.dictId<g.from||st.dictId>g.to)st.dictId=ids.find(i=>P.dict[i]==null)??g.from;const i=st.dictId,pos=i-g.from+1,dn=ids.filter(x=>P.dict[x]!=null).length;
     el.innerHTML=head('逐句听写','写下听到的英文。可以重听，或点「语速」放慢。核对时会标出错漏，标点和大小写不计分。')+
      '<div class="row dict-nav"><button class="btn pri" id="dPlay">'+playIcon+'播放这句</button><button class="btn" id="dPrev">‹ 上一句</button><span class="qpos">第 '+pos+' / '+ids.length+' 句<small>已完成 '+dn+'</small></span><button class="btn" id="dNext">下一句 ›</button></div>'+
-     '<div class="dict"><textarea lang="en" id="dIn" aria-label="听写英文" enterkeyhint="done" placeholder="在这里写下你听到的英文…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><div class="row"><button class="btn ok" id="dChk">核对</button><button class="btn" id="dShow">直接看答案</button><span class="hint">回车核对 · 再按回车下一句</span></div><div class="res" lang="en" id="dRes"></div></div>'+nextBar(1);
+     '<div class="dict"><textarea id="dIn" aria-label="听写英文" enterkeyhint="done" placeholder="在这里写下你听到的英文…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><div class="row"><button class="btn ok" id="dChk">核对</button><button class="btn" id="dShow">直接看答案</button><span class="hint">回车核对 · 再按回车下一句</span></div><div class="res" lang="en" id="dRes"></div></div>'+nextBar(1);
     const go=j=>playFrom(j,true);
     $('#dPlay').onclick=()=>playFrom(i,true);
     $('#dPrev').onclick=()=>{if(i>g.from)go(i-1)};$('#dNext').onclick=()=>{if(i<g.to)go(i+1);else toast('已经是最后一句')};

@@ -6,9 +6,23 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from site_html import SitePage
 
 
 class UploadTest(unittest.TestCase):
+    def test_page_text_and_catalogue(self):
+        page = SitePage(r"""
+            <h1 id="title">甲<span>&amp;</span>&#x4e59;</h1>
+            <div lang="en" class="speaker en">A&nbsp;<em>B</em> &amp; C&#39;s talk</div>
+            <script id="talks" type="application/json">
+            [{"href":"a b/","zh":"甲乙","en":"It's \"quoted\" & complete"}]
+            </script>
+        """)
+        self.assertEqual(page.title, "甲&乙")
+        self.assertEqual(page.byline, "A\u00a0B & C's talk")
+        self.assertEqual(page.talks, [{"href": "a b/", "zh": "甲乙", "en": 'It\'s "quoted" & complete'}])
+
     def test_artifacts(self):
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp) / "dist"
@@ -39,7 +53,7 @@ class UploadTest(unittest.TestCase):
             script.write_bytes(original)
             home = dist / "index.html"
             source = home.read_text(encoding="utf-8")
-            home.write_text(source.replace("href:'jobs/'", "href:'urban/'"), encoding="utf-8")
+            home.write_text(source.replace('"jobs/"', '"urban/"'), encoding="utf-8")
             rejected("missing references")
             home.write_text(source, encoding="utf-8")
             with home.open("a") as html:
