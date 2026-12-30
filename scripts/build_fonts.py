@@ -45,6 +45,7 @@ def characters():
         html = page.read_text(encoding="utf-8")
         titles.extend(re.findall(r"<h1>([^<]+)</h1>", html))
         if page == SITE / "index.html":
+            titles.extend(re.findall(r"\bzh:'([^']+)'", html))
             english.extend(re.findall(r"\ben:'([^']+)'", html))
         else:
             english.extend(re.findall(r'<div class="en"[^>]*>([^<]+)</div>', html))

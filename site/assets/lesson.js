@@ -18,8 +18,8 @@ const fmt=t=>{t=Math.max(0,t|0);return (t/60|0)+':'+String(t%60).padStart(2,'0')
 const seg=()=>SEG[st.seg];
 const segIds=g=>{const r=[];for(let i=g.from;i<=g.to;i++)r.push(i);return r};
 const wide=()=>matchMedia('(min-width:1024px)').matches;
-const topH=()=>$('#stage').getBoundingClientRect().height;
-const barH=()=>{const b=$('#thumb');return b?b.getBoundingClientRect().height:0};
+const transcriptPane=()=>wide()?$('.colR'):$('.lgrid');
+const scrollBehavior=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
 
 /* ---------- media ---------- */
 const qs=new URLSearchParams(location.search);
@@ -32,7 +32,7 @@ async function initMedia(start){
     M.a&&M.a.addEventListener('ended',()=>{st.playing=false;updPlay();if(st.comparing&&st.onStop)finishOnce(M.time())})}
   mediaReady=true;
   if(version===st.interactionVersion){M.seek(start);if(!wide())scrollToCard()}
-  M.setRate(st.rate);M.on(e=>{st.playing=e==='play';updPlay();updSession()});window.__M=M;document.body.dataset.src=M.kind;initSession();tick();
+  M.setRate(st.rate);M.on(e=>{st.playing=e==='play';updPlay();updSession();followCurrent()});window.__M=M;document.body.dataset.src=M.kind;initSession();tick();
 }
 // Only a user-selected position supersedes the pending restore. Loop seeks are automatic.
 function userSeek(t){
@@ -82,14 +82,31 @@ function setCur(i,force){
   st.cur=i;
   if(!st.comparing)step13Sync(i);
   $$('.sent.cur').forEach(e=>e.classList.remove('cur'));const el=$('#s'+i);if(!el)return;el.classList.add('cur');
-  if(st.playing&&st.follow&&followOK())scrollToSent(el);
+  followCurrent();
 }
-function scrollToSent(el){const r=el.getBoundingClientRect(),h=topH();if(r.top<h+8||r.bottom>innerHeight-barH()-20){autoScroll=true;window.scrollTo({top:scrollY+r.top-h-14,behavior:'smooth'});setTimeout(()=>autoScroll=false,700)}}
-let autoScroll=false;
-function curVisible(){const el=$('#s'+st.cur);if(!el)return true;const r=el.getBoundingClientRect();return r.bottom>topH()&&r.top<innerHeight-barH()}
+// The transcript shares the exercise scroller on phones and has its own on desktop.
+function scrollToSent(el,bottom=Infinity){
+  const pane=transcriptPane(),view=pane.getBoundingClientRect(),r=el.getBoundingClientRect();
+  if(r.top<view.top||r.bottom>Math.min(view.bottom,bottom)){
+    pane.scrollTo({top:pane.scrollTop+r.top-view.top-8,behavior:scrollBehavior()});
+  }
+}
+function followCurrent(){
+  if(!st.playing||!st.follow||!followOK())return;
+  const el=$('#s'+st.cur);
+  if(el)scrollToSent(el);
+}
+function curVisible(){
+  const el=$('#s'+st.cur);if(!el)return true;
+  const view=transcriptPane().getBoundingClientRect(),r=el.getBoundingClientRect();
+  return r.bottom>view.top&&r.top<view.bottom;
+}
 function updToCur(){const b=$('#toCur');const show=st.playing&&!st.follow&&st.sub!=='hide'&&!curVisible();if(b.hidden===show)b.hidden=!show}
-$('#toCur').onclick=()=>{st.follow=true;const el=$('#s'+st.cur);el&&scrollToSent(el);$('#toCur').hidden=true};
-['touchmove','wheel'].forEach(ev=>addEventListener(ev,e=>{if(autoScroll||!st.playing||st.sheet)return;if(e.target.closest&&e.target.closest('.colL')&&wide())return;st.follow=false},{passive:true}));
+$('#toCur').onclick=()=>{st.follow=true;$('#toCur').hidden=true;const el=$('#s'+st.cur);if(el)scrollToSent(el)};
+['touchmove','wheel'].forEach(ev=>addEventListener(ev,e=>{
+  if(!st.playing||st.sheet||!transcriptPane().contains(e.target))return;
+  st.follow=false;
+},{passive:true}));
 
 /* ---------- thumb bar ---------- */
 $('#bPlay').onclick=()=>{if(!M)return;M.paused()?play():pause()};
@@ -117,7 +134,7 @@ function updLoopChip(){const c=$('#loopChip'),g=seg();let t='';
 function setRate(r){st.rate=r;P.rate=r;saveP();M&&M.setRate(r);$('#rateTxt').textContent=r+'×';$('#bRate').classList.toggle('on',r!==1)}
 $('#bRate').onclick=()=>{setRate(RATES[(RATES.indexOf(st.rate)+1)%RATES.length]);toast('语速 '+st.rate+'×')};
 $$('#subMode button').forEach(b=>b.onclick=()=>{P.sub=b.dataset.m;saveP();setSub(b.dataset.m)});
-function setSub(m){st.sub=m;$$('#subMode button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));const c=$('#sents');c.classList.remove('mode-en','mode-zh','mode-bi','mode-hide');c.classList.add('mode-'+m);renderCover()}
+function setSub(m){st.sub=m;$$('#subMode button').forEach(x=>{x.classList.toggle('on',x.dataset.m===m);x.setAttribute('aria-pressed',x.dataset.m===m)});const c=$('#sents');c.classList.remove('mode-en','mode-zh','mode-bi','mode-hide');c.classList.add('mode-'+m);renderCover()}
 function stepSub(){return HIDE_STEPS.includes(st.step)&&!st.peekAll?'hide':(st.step===3&&!P.subTouched?'en':(P.sub||'bi'))}
 $$('#subMode button').forEach(b=>b.addEventListener('click',()=>{P.subTouched=1;saveP()}));
 /* timebar scrub within segment */
@@ -132,10 +149,23 @@ $$('#subMode button').forEach(b=>b.addEventListener('click',()=>{P.subTouched=1;
 function doneArr(n){if(!Array.isArray(P.done[n])||P.done[n].length!==5)P.done[n]=[0,0,0,0,0];return P.done[n]}
 const firstTodo=n=>{const d=doneArr(n),k=d.indexOf(0);return k<0?0:k};
 const doneN=n=>doneArr(n).filter(Boolean).length;
+function centerSegment(){
+  const c=$('#segs'),on=$('#segs .on');
+  if(on)c.scrollLeft=on.offsetLeft-(c.clientWidth-on.offsetWidth)/2;
+}
 function renderSegs(){$('#segs').innerHTML=SEG.map((g,k)=>{const d=doneArr(g.n),n=doneN(g.n);return '<button data-k="'+k+'" class="'+(k===st.seg?'on':'')+(n===5?' all':'')+'"><b>'+String(g.n).padStart(2,'0')+'</b> <small>'+fmt(g.e-g.s)+' · '+(g.to-g.from+1)+'句</small><span>'+esc(g.zh)+'</span><div class="dots">'+d.map(x=>'<i class="'+(x?'d':'')+'"></i>').join('')+'<em>'+(n===5?'✓ 完成':n+'/5')+'</em></div></button>'}).join('');
-  $$('#segs button').forEach(b=>b.onclick=()=>selSeg(+b.dataset.k));const on=$('#segs .on');if(on){const c=$('#segs');c.scrollLeft=on.offsetLeft-(c.clientWidth-on.offsetWidth)/2}
-  $('#segNo').textContent='第 '+(st.seg+1)+'/'+SEG.length+' 段';$('#tbSeg').textContent=String(seg().n).padStart(2,'0')+' '+seg().zh;$('#tEnd').textContent=fmt(seg().e-seg().s)}
-function renderTabs(){const d=doneArr(seg().n);$('#tabs').innerHTML=STEPS.map((s,k)=>'<button data-k="'+k+'" class="'+(k===st.step?'on ':'')+(d[k]?'done':'')+'"><i>'+s[1]+'</i>'+s[0]+'</button>').join('');$$('#tabs button').forEach(b=>b.onclick=()=>selStep(+b.dataset.k))}
+  $$('#segs button').forEach(b=>b.onclick=()=>selSeg(+b.dataset.k));centerSegment();
+  $('#segNo').textContent='第 '+(st.seg+1)+'/'+SEG.length+' 段';$('#tbSeg').textContent=seg().zh;$('#tEnd').textContent=fmt(seg().e-seg().s);
+  // Sentence boundaries give the scrubber the same scale as the recording.
+  const g=seg();
+  $('#timebar .tr').innerHTML=segIds(g).slice(1).map(i=>'<i class="tk" style="left:'+((S[i].s-g.s)*100/(g.e-g.s))+'%"></i>').join('')}
+function renderTabs(){
+  const d=doneArr(seg().n);
+  $('#tabs').innerHTML=STEPS.map(([label,num],k)=>
+    `<button data-k="${k}" aria-current="${k===st.step?'step':'false'}" class="${k===st.step?'on ':''}${d[k]?'done':''}"><i>${num}</i>${label}</button>`
+  ).join('');
+  $$('#tabs button').forEach(b=>b.onclick=()=>selStep(+b.dataset.k));
+}
 function resetLoops(){st.a=st.b=null;st.repeat=false;st.loopId=null;$('#bRep').classList.remove('on');updAB();updLoopChip()}
 // Sentence exercises save and restore their selected sentence via the existing segment time.
 function stepStart(t=seg().s){return st.step===1?S[st.dictId].s:st.step===3?S[st.shId].s:t}
@@ -148,7 +178,11 @@ function selStep(k,noScroll){stopExtras();closeSheet(true);if(M)M.pause();st.ste
   if(!noScroll)scrollToCard()}
 function renderAll(){document.body.dataset.step=st.step;renderSegs();renderTabs();renderSents();renderPanel();setSub(stepSub());updAB()}
 function markDone(k,msg){const d=doneArr(seg().n);if(!d[k]){d[k]=1;saveP();renderTabs();renderSegs();msg!==false&&toast(msg||('「'+STEPS[k][0]+'」完成 ✓'))}}
-function scrollToCard(){if(wide()){scrollTo({top:0});const c=$('.colL');c&&(c.scrollTop=0);return}const y=$('#tabs').getBoundingClientRect().top+scrollY-topH()-10;scrollTo({top:Math.max(0,y)})}
+function scrollToCard(){
+  const pane=transcriptPane();
+  if(wide()){$('.colL').scrollTop=pane.scrollTop=0;return}
+  pane.scrollTop+=$('#tabs').getBoundingClientRect().top-pane.getBoundingClientRect().top-8;
+}
 
 /* segment overview sheet */
 $('#bSegs').onclick=()=>{openSheet('segs','<div class="grab"></div><h3 class="sh-h">全部 '+SEG.length+' 段 · 点一段从它的下一个未完成步骤开始</h3><div class="seglist">'+SEG.map((g,k)=>{const n=doneN(g.n);return '<button data-k="'+k+'" class="'+(k===st.seg?'on':'')+'"><b>'+String(g.n).padStart(2,'0')+'</b><span>'+esc(g.zh)+'<small>'+fmt(g.e-g.s)+' · '+(g.to-g.from+1)+' 句</small></span><em class="'+(n===5?'all':'')+'">'+(n===5?'✓ 完成':n?'进行中 '+n+'/5':'未开始')+'</em></button>'}).join('')+'</div>');
@@ -181,12 +215,16 @@ function vocabSentence(v,g){
   return segIds(g).find(i=>{const tokens=words(S[i].en);
     return phrases.some(phrase=>tokens.some((_,j)=>phrase.every((w,k)=>matchesWord(tokens[j+k],w))))})}
 function tokens(en,g){return en.split(/([A-Za-z][A-Za-z’'\-]*)/).map((p,k)=>{if(k%2===0)return esc(p);const v=vocabFor(p,g),saved=Vocab.has((v?v.w:p));return '<span class="w'+(v?' v':'')+(saved?' saved':'')+'" data-w="'+esc(p)+'"'+(v?' data-v="'+esc(v.w)+'"':'')+'>'+p+'</span>'}).join('')}
-function renderSents(){const g=seg();$('#sents').innerHTML=segIds(g).map(i=>{const s=S[i];return '<div class="sent'+(st.step===1&&P.dict[i]!=null?' peek':'')+'" id="s'+i+'" data-i="'+i+'" data-n="第 '+(i-g.from+1)+' 句"><div class="side"><span class="tm">'+fmt(s.s)+'</span>'+(st.step===2?'<button class="wl" aria-label="查这句的词">查词</button>':'')+'</div><div class="t-en">'+tokens(s.en,g)+'</div><div class="t-zh">'+esc(s.zh)+'</div></div>'}).join('');
-  $('#sents').classList.toggle('reading',st.step===2||st.step===3);$('#trTitle').textContent=st.step===2?'点句子播放 · 点单词或「查词」看释义':'字幕 · 点任意一句从这句开始播放';
+function renderSents(){const g=seg();$('#sents').innerHTML=segIds(g).map(i=>{const s=S[i];return '<div class="sent'+(st.step===1&&P.dict[i]!=null?' peek':'')+'" id="s'+i+'" data-i="'+i+'" data-n="第 '+(i-g.from+1)+' 句"><div class="side"><button class="tm" aria-label="播放第 '+(i-g.from+1)+' 句，'+fmt(s.s)+'">'+fmt(s.s)+'</button>'+(st.step===2?'<button class="wl" aria-label="查这句的词">查词</button>':'')+'</div><div class="t-en" lang="en">'+tokens(s.en,g)+'</div><div class="t-zh">'+esc(s.zh)+'</div></div>'}).join('');
+  $('#sents').classList.toggle('reading',st.step===2||st.step===3);
   updAB();if(st.cur>=g.from&&st.cur<=g.to)$('#s'+st.cur).classList.add('cur')}
-function renderCover(){const c=$('#cover');const hide=st.sub==='hide';c.hidden=!hide;$('#subMode').hidden=hide||!(st.step===2||st.step===3);
-  if(!hide)return;const msg=st.step===0?'盲听中，先别看字幕：只听，抓大意。':st.step===1?'听写中，字幕藏起来了；核对过的句子会显示出来。':'复述中，字幕藏起来了，试着自己讲出来。';
-  c.innerHTML='<b>🎧 '+msg+'</b><span>下面每一行是一句，点一行就从那句开始播放。</span><button class="btn" id="peekAll">偷看全部字幕</button>';
+function renderCover(){
+  const c=$('#cover'),hide=st.sub==='hide';
+  $('#trTitle').textContent=hide?'点序号，从这句开始听':st.step===2||st.step===3?'点时间播放，点单词查词':'点句子播放';
+  c.hidden=!hide;$('#subMode').hidden=hide||!(st.step===2||st.step===3);
+  if(!hide)return;
+  const msg=st.step===0?'盲听时先听大意。':st.step===1?'核对后显示原句。':'先用自己的话复述。';
+  c.innerHTML='<b>'+msg+'</b><button class="btn" id="peekAll">显示全部字幕</button>';
   $('#peekAll').onclick=()=>{st.peekAll=true;setSub(P.sub||'bi');toast('已显示字幕，切换步骤后会重新遮住')}}
 $('#sents').addEventListener('click',e=>{
   const row=e.target.closest('.sent');if(!row)return;const i=+row.dataset.i;
@@ -215,14 +253,19 @@ function closeSheet(silent){if(!st.sheet)return;const was=st.sheet;st.sheet=null
   sheetOpener=null;
   if(!silent&&st.resume&&was!=='segs'&&M){st.resume=false;M.play()}st.resume=false}
 /* keep the tapped sentence visible above the sheet */
-function keepAbove(i){requestAnimationFrame(()=>{const el=$('#s'+i),sh=$('#sheet');if(!el)return;const r=el.getBoundingClientRect(),top=innerHeight-sh.getBoundingClientRect().height;if(r.bottom>top-8||r.top<topH()){autoScroll=true;scrollTo({top:scrollY+r.top-topH()-12,behavior:'smooth'});setTimeout(()=>autoScroll=false,700)}})}
+function keepAbove(i){
+  requestAnimationFrame(()=>{
+    const el=$('#s'+i);
+    if(el&&st.sheet)scrollToSent(el,sheet.offsetTop-8);
+  });
+}
 const vocabWarning='生词本保存失败，更改仅在当前页面暂存';
 function addLabel(key){return !Vocab.has(key)?'＋ 生词本':Vocab.temporary()?'仅本页暂存':'已在生词本'}
 function openWord(word,vw,i){const v=vw?VMAP[vw.toLowerCase()]:null,s=S[i];const key=v?v.w:word.replace(/[’']s$/,'');
   speak(key);
-  openSheet('word','<div class="grab"></div><div class="wh"><span class="word-big">'+esc(key)+'</span>'+(v?'<span class="ipa">'+esc(v.ipa)+'</span>':'')+'<button class="spk" id="shSpk" aria-label="朗读">'+SPK+'</button><button class="shx" id="shX" aria-label="关闭">✕</button></div>'+
-   (v?'<div class="mean">'+esc(v.m)+'</div><div class="ex">'+esc(v.ex)+'<small>'+esc(v.exzh)+'</small></div>':'<div class="mean" style="color:var(--sub);font-size:14px">不在本段重点词表里。可以先加入生词本，或查词典。</div>')+
-   '<div class="row sh-row"><button class="btn pri" id="shAdd">'+addLabel(key)+'</button><a class="btn" href="https://dict.youdao.com/result?word='+encodeURIComponent(key)+'&lang=en" target="_blank" rel="noopener">有道词典</a>'+(s?'<button class="btn" id="shPlay">▶ 原句</button>':'')+'</div>'+
+  openSheet('word','<div class="grab"></div><div class="wh"><span class="word-big" lang="en">'+esc(key)+'</span>'+(v?'<span class="ipa" lang="en">'+esc(v.ipa)+'</span>':'')+'<button class="spk" id="shSpk" aria-label="朗读">'+SPK+'</button><button class="shx" id="shX" aria-label="关闭">✕</button></div>'+
+   (v?'<div class="mean">'+esc(v.m)+'</div><div class="ex" lang="en">'+esc(v.ex)+'<small lang="zh-CN">'+esc(v.exzh)+'</small></div>':'<div class="mean">不在本段重点词表里。可以先加入生词本，或查词典。</div>')+
+   '<div class="row sh-row"><button class="btn pri" id="shAdd">'+addLabel(key)+'</button><a class="btn" href="https://dict.youdao.com/result?word='+encodeURIComponent(key)+'&lang=en" target="_blank" rel="noopener">有道词典</a>'+(s?'<button class="btn" id="shPlay">'+playIcon+'原句</button>':'')+'</div>'+
    '<div class="sh-note">播放已暂停，关闭后从原处继续</div>');
   $$('#s'+i+' .w').forEach(e=>e.classList.toggle('sel',e.dataset.w===word));
   $('#shSpk').onclick=()=>speak(key);$('#shX').onclick=()=>closeSheet();if(s)$('#shPlay').onclick=()=>{st.resume=false;closeSheet(true);playFrom(i,true)};
@@ -231,7 +274,7 @@ function openWord(word,vw,i){const v=vw?VMAP[vw.toLowerCase()]:null,s=S[i];const
     updVCount();$$('.w').forEach(e=>{if((e.dataset.v||e.dataset.w).toLowerCase()===key.toLowerCase())e.classList.add('saved')})};
   if(s)keepAbove(i)}
 function openWordList(i){const g=seg(),seen=new Set();const ws=(S[i].en.match(/[A-Za-z][A-Za-z’'\-]*/g)||[]).filter(w=>{const k=w.toLowerCase();if(seen.has(k))return false;seen.add(k);return true});
-  openSheet('list','<div class="grab"></div><div class="wh"><h3 class="sh-h">这句里的词 · 点一个看释义</h3><button class="shx" id="shX" aria-label="关闭">✕</button></div><div class="wlist">'+ws.map(w=>{const v=vocabFor(w,g);return '<button data-w="'+esc(w)+'"'+(v?' data-v="'+esc(v.w)+'" class="v"':'')+'>'+esc(w)+'</button>'}).join('')+'</div>');
+  openSheet('list','<div class="grab"></div><div class="wh"><h3 class="sh-h">这句里的词 · 点一个看释义</h3><button class="shx" id="shX" aria-label="关闭">✕</button></div><div class="wlist" lang="en">'+ws.map(w=>{const v=vocabFor(w,g);return '<button data-w="'+esc(w)+'"'+(v?' data-v="'+esc(v.w)+'" class="v"':'')+'>'+esc(w)+'</button>'}).join('')+'</div>');
   $('#shX').onclick=()=>closeSheet();$$('.wlist button').forEach(b=>b.onclick=()=>{const keep=st.resume;openWord(b.dataset.w,b.dataset.v,i);st.resume=keep});keepAbove(i)}
 $('#sheetBg').onclick=()=>closeSheet();
 addEventListener('keydown',e=>{
@@ -247,23 +290,24 @@ function updVCount(){const n=Object.keys(Vocab.all()).length;$('#vCount').textCo
 
 /* ---------- step panels ---------- */
 function nextBar(k){const g=seg(),last=st.seg>=SEG.length-1;
-  if(k<4)return '<div class="nextbar"><button class="btn ok big" id="nextStep">完成「'+STEPS[k][0]+'」，下一步：'+STEPS[k+1][0]+' →</button></div>';
-  return '<div class="nextbar"><button class="btn ok big" id="nextStep">'+(last?'完成本段 · 全部学完 🎉':'完成本段，下一段：'+esc(SEG[st.seg+1].zh)+' →')+'</button></div>'}
+  if(k<4)return '<div class="nextbar"><button class="btn ok big" id="nextStep">完成「'+STEPS[k][0]+'」，下一步'+STEPS[k+1][0]+' →</button></div>';
+  return '<div class="nextbar"><button class="btn ok big" id="nextStep">'+(last?'完成最后一段':'完成本段，下一段 · '+esc(SEG[st.seg+1].zh)+' →')+'</button></div>'}
 function bindNext(k){$('#nextStep').onclick=()=>{pause();window.speechSynthesis?.cancel();markDone(k,false);
   if(k<4){selStep(k+1)}else if(st.seg<SEG.length-1){toast('第 '+seg().n+' 段完成！');selSeg(st.seg+1)}else{resetLoops();toast('全部 '+SEG.length+' 段都学完了！去生词本复习吧');renderSegs()}}}
+const playIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8z"/></svg>';
 function renderPanel(){const g=seg(),k=st.step,el=$('#panel');
   const head=(t,how)=>'<h2>'+t+'<span class="pos">第 '+g.n+' 段 · 步骤 '+(k+1)+'/5</span></h2><div class="how">'+how+'</div>';
   if(k===0){const n=P.listens[g.n]||0;
-    el.innerHTML=head('第一步 · 盲听','不看字幕，先完整听两遍，只抓大意：谁、发生了什么、他想说明什么。听不懂的地方先放过。')+
-     '<div class="row"><button class="btn pri" id="pSeg">▶ 播放本段（'+fmt(g.e-g.s)+'）</button><span class="counter">已听 <b id="lc">'+n+'</b> 遍</span></div>'+
-     '<div class="how" style="margin-top:14px;color:var(--ink)">'+esc(g.gist.q)+'</div><div class="quiz" id="quiz">'+g.gist.opts.map((o,j)=>'<button data-j="'+j+'">'+esc(o)+'</button>').join('')+'</div><div id="gsum"></div>'+nextBar(0);
+    el.innerHTML=head('先完整听两遍','谁在讲？发生了什么？讲者想说明什么？')+
+     '<div class="row"><button class="btn pri" id="pSeg">'+playIcon+'播放本段（'+fmt(g.e-g.s)+'）</button><span class="counter">已听 <b id="lc">'+n+'</b> 遍</span></div>'+
+     '<div class="question">'+esc(g.gist.q)+'</div><div class="quiz" id="quiz">'+g.gist.opts.map((o,j)=>'<button data-j="'+j+'">'+esc(o)+'</button>').join('')+'</div><div id="gsum"></div>'+nextBar(0);
     $('#pSeg').onclick=()=>playSeg();
     $$('#quiz button').forEach(b=>b.onclick=()=>{const j=+b.dataset.j;$$('#quiz button').forEach(x=>x.classList.remove('right','wrong'));b.classList.add(j===g.gist.ans?'right':'wrong');
       if(j===g.gist.ans){$('#gsum').innerHTML='<div class="reveal">大意：'+esc(g.gist.sum)+'</div>';markDone(0)}else toast('再听一遍试试')})}
   else if(k===1){const ids=segIds(g);if(st.dictId==null||st.dictId<g.from||st.dictId>g.to)st.dictId=ids.find(i=>P.dict[i]==null)??g.from;const i=st.dictId,pos=i-g.from+1,dn=ids.filter(x=>P.dict[x]!=null).length;
-    el.innerHTML=head('第二步 · 听写','一句一句听，把听到的写下来。可以反复听；要慢一点就点底部的「语速」。写完按回车或点「核对」，漏掉和写错的词会标出来。标点和大小写不计分。')+
-     '<div class="row"><button class="btn pri" id="dPlay">▶ 播放这句</button><button class="btn" id="dPrev">‹ 上一句</button><span class="qpos">第 '+pos+' / '+ids.length+' 句<small>已完成 '+dn+'</small></span><button class="btn" id="dNext">下一句 ›</button></div>'+
-     '<div class="dict"><textarea id="dIn" enterkeyhint="done" placeholder="在这里写下你听到的英文…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><div class="row"><button class="btn ok" id="dChk">核对</button><button class="btn" id="dShow">直接看答案</button><span class="hint">回车核对 · 再按回车下一句</span></div><div class="res" id="dRes"></div></div>'+nextBar(1);
+    el.innerHTML=head('逐句听写','写下听到的英文。可以重听，或点「语速」放慢。核对时会标出错漏，标点和大小写不计分。')+
+     '<div class="row dict-nav"><button class="btn pri" id="dPlay">'+playIcon+'播放这句</button><button class="btn" id="dPrev">‹ 上一句</button><span class="qpos">第 '+pos+' / '+ids.length+' 句<small>已完成 '+dn+'</small></span><button class="btn" id="dNext">下一句 ›</button></div>'+
+     '<div class="dict"><textarea lang="en" id="dIn" aria-label="听写英文" enterkeyhint="done" placeholder="在这里写下你听到的英文…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><div class="row"><button class="btn ok" id="dChk">核对</button><button class="btn" id="dShow">直接看答案</button><span class="hint">回车核对 · 再按回车下一句</span></div><div class="res" lang="en" id="dRes"></div></div>'+nextBar(1);
     const go=j=>playFrom(j,true);
     $('#dPlay').onclick=()=>playFrom(i,true);
     $('#dPrev').onclick=()=>{if(i>g.from)go(i-1)};$('#dNext').onclick=()=>{if(i<g.to)go(i+1);else toast('已经是最后一句')};
@@ -272,15 +316,15 @@ function renderPanel(){const g=seg(),k=st.step,el=$('#panel');
     $('#dChk').onclick=()=>checked?$('#dNext').click():chk();$('#dShow').onclick=()=>chk(true);
     ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();checked?(i<g.to?go(i+1):toast('已经是最后一句')):chk()}};
     $$('.sent').forEach(e=>e.classList.toggle('peek',P.dict[+e.dataset.i]!=null))}
-  else if(k===2){el.innerHTML=head('第三步 · 精读','看中英字幕，弄懂每一句。点句子听原声；点单词或句子右边的「查词」看发音和释义，可以加入生词本。虚线标出的是这一段的重点词。')+
-     '<div class="chips" id="vchips">'+g.vocab.map(v=>'<button class="chip" data-v="'+esc(v.w)+'">'+esc(v.w)+'</button>').join('')+'</div><div class="row"><button class="btn" id="addAll">＋ 重点词全部加入生词本</button></div>'+nextBar(2);
+  else if(k===2){el.innerHTML=head('对照原文和译文','虚线标出本段重点词。点单词或左侧的「查词」，查看发音和释义。')+
+     '<div class="chips" lang="en" id="vchips">'+g.vocab.map(v=>'<button class="chip" data-v="'+esc(v.w)+'">'+esc(v.w)+'</button>').join('')+'</div><div class="row"><button class="btn" id="addAll">＋ 重点词全部加入生词本</button></div>'+nextBar(2);
     $$('#vchips .chip').forEach(c=>c.onclick=()=>{const v=VMAP[c.dataset.v.toLowerCase()];openWord(v.w,v.w,vocabSentence(v,g))});
     $('#addAll').onclick=()=>{let n=0;g.vocab.forEach(v=>{const s=S[vocabSentence(v,g)];if(Vocab.add({w:v.w,ipa:v.ipa,m:v.m,ex:v.ex,exzh:v.exzh,ctx:s?.en,ctxzh:s?.zh,src:L.slug+'#'+g.n}))n++});
       if(Vocab.temporary())toast(vocabWarning,4000);else toast(n?'加入了 '+n+' 个词':'都已在生词本');updVCount();renderSents()}}
   else if(k===3){if(st.shId==null||st.shId<g.from||st.shId>g.to)st.shId=g.from;
-    el.innerHTML=head('第四步 · 跟读模仿','一句一句模仿原声的语调、重音、连读和停顿。先听几遍（底部「单句循环」可以反复听），再点大按钮录音，录完会自动先放原声、再放你的。录音只存在这台手机上。')+
-     '<div class="cur-big" id="shBig"></div>'+
-     '<div class="rec"><button class="btn" id="sOrig">▶ 原声</button><button class="btn rec-big" id="sRec">● 录音</button><button class="btn" id="sMine" disabled>▶ 我的</button><button class="btn" id="sCmp" disabled>⇄ 对比</button></div>'+
+    el.innerHTML=head('跟读并录音','用「单句循环」听重音、连读和停顿。录完先放原声，再放你的声音。录音只保存在本机。')+
+     '<div class="cur-big" lang="en" id="shBig"></div>'+
+     '<div class="rec"><button class="btn" id="sOrig">'+playIcon+'原声</button><button class="btn rec-big" id="sRec">● 录音</button><button class="btn" id="sMine" disabled>'+playIcon+'我的</button><button class="btn" id="sCmp" disabled>⇄ 对比</button></div>'+
      '<canvas class="wave" id="wave" hidden></canvas><div class="row"><button class="btn" id="sPrev">‹ 上一句</button><span class="qpos" id="sCnt"></span><button class="btn" id="sNext">下一句 ›</button></div>'+nextBar(3);
     updShadowBig();
     $('#sOrig').onclick=()=>playFrom(st.shId,true);
@@ -290,16 +334,16 @@ function renderPanel(){const g=seg(),k=st.step,el=$('#panel');
     $('#sPrev').onclick=()=>{if(st.shId>g.from)playFrom(st.shId-1,true)};
     $('#sNext').onclick=()=>{if(st.shId<g.to)playFrom(st.shId+1,true);else toast('已经是最后一句')}}
   else{const kw=g.vocab.slice(0,6).map(v=>v.w);const key='retell'+g.n;
-    el.innerHTML=head('第五步 · 复述','不看字幕，用自己的话（尽量用原文的句子）把这一段讲一遍。可以先再听一遍原声，下面的关键词是提示。')+
-     '<div class="chips">'+kw.map(w=>'<span class="chip">'+esc(w)+'</span>').join('')+'</div>'+
-     '<div class="rec"><button class="btn" id="rSeg">▶ 再听一遍</button><button class="btn rec-big" id="rRec">● 录下我的复述</button><button class="btn" id="rMine" disabled>▶ 回放</button></div><canvas class="wave" id="wave" hidden></canvas>'+
+    el.innerHTML=head('看关键词复述','先听一遍原声，再用自己的话讲一遍。')+
+     '<div class="chips" lang="en">'+kw.map(w=>'<span class="chip">'+esc(w)+'</span>').join('')+'</div>'+
+     '<div class="rec"><button class="btn" id="rSeg">'+playIcon+'再听一遍</button><button class="btn rec-big" id="rRec">● 录下我的复述</button><button class="btn" id="rMine" disabled>'+playIcon+'回放</button></div><canvas class="wave" id="wave" hidden></canvas>'+
      '<div class="row"><button class="btn" id="rPeek">'+(st.peekAll?'遮住原文':'对照原文')+'</button></div>'+nextBar(4);
     $('#rSeg').onclick=()=>playSeg();$('#rRec').onclick=()=>toggleRec(key);$('#rMine').onclick=()=>playMine(key);
     updRecordingControls();
-    $('#rPeek').onclick=()=>{st.peekAll=!st.peekAll;setSub(stepSub());$('#rPeek').textContent=st.peekAll?'遮住原文':'对照原文';if(st.peekAll&&!wide())$('#sents').scrollIntoView({behavior:'smooth'})}}
+    $('#rPeek').onclick=()=>{st.peekAll=!st.peekAll;setSub(stepSub());$('#rPeek').textContent=st.peekAll?'遮住原文':'对照原文';if(st.peekAll&&!wide())$('#sents').scrollIntoView({behavior:scrollBehavior()})}}
   bindNext(k);
 }
-function updShadowBig(){const b=$('#shBig');if(!b)return;const s=S[st.shId];b.innerHTML=esc(s.en)+'<small>'+esc(s.zh)+'</small>';updRecordingControls()}
+function updShadowBig(){const b=$('#shBig');if(!b)return;const s=S[st.shId];b.innerHTML=esc(s.en)+'<small lang="zh-CN">'+esc(s.zh)+'</small>';updRecordingControls()}
 function updRecordingControls(){
   const g=seg(),shadow=st.step===3;
   if(!shadow&&st.step!==4)return;
@@ -332,7 +376,7 @@ function checkDict(i,typed,giveup){const ref=S[i].en.replace(/—/g,' — ').spl
   while(b<m)extra.push(T[b++]);
   let ri=0;const html=ref.map(tok=>{if(!norm(tok).length)return esc(tok);const cls=okR.has(ri++)?'ok':'miss';return '<span class="'+cls+'">'+esc(tok)+'</span>'}).join(' ');
   const sc=!n?0:D[0][0]===0&&!extra.length?100:Math.min(99,Math.round((1-D[0][0]/Math.max(n,m))*100));P.dict[i]=Math.max(P.dict[i]||0,sc);saveP();
-  $('#dRes').innerHTML=html+(extra.length?'<div class="score">多写/写错：<span class="extra">'+extra.map(esc).join(' ')+'</span></div>':'')+'<div class="score">'+(giveup&&!typed.trim()?'已显示答案':'正确率 '+sc+'%'+(sc===100?' · 完美！':sc>=80?' · 很好':' · 再听几遍'))+'<br>'+esc(S[i].zh)+'</div>';
+  $('#dRes').innerHTML=html+(extra.length?'<div class="score" lang="zh-CN">多写/写错：<span class="extra" lang="en">'+extra.map(esc).join(' ')+'</span></div>':'')+'<div class="score" lang="zh-CN">'+(giveup&&!typed.trim()?'已显示答案':'正确率 '+sc+'%'+(sc===100?' · 完美！':sc>=80?' · 很好':' · 再听几遍'))+'<br>'+esc(S[i].zh)+'</div>';
   const e=$('#s'+i);e&&e.classList.add('peek');
   const g=seg();if(segIds(g).every(x=>P.dict[x]!=null))markDone(1,'本段听写完成 ✓');
   $('#dChk').textContent=i<g.to?'下一句 ›':'最后一句了';}
@@ -401,7 +445,7 @@ function playMine(key,comparing=false){
   audio.onended=()=>finish(true);audio.onerror=()=>finish(false);audio.play().catch(()=>finish(false))}
 function compare(i){toast('先放原声，再放你的');playFrom(i,true,()=>{compareTimer=setTimeout(()=>playMine(i,true),350)})}
 async function drawWave(r){const c=$('#wave');if(!c||!r)return;c.hidden=false;try{if(!r.peaks){const ac=new (window.AudioContext||window.webkitAudioContext)();const buf=await ac.decodeAudioData(await r.blob.arrayBuffer());const d=buf.getChannelData(0),N=90,step=Math.floor(d.length/N)||1;r.peaks=[];for(let k=0;k<N;k++){let mx=0;for(let j=k*step;j<(k+1)*step&&j<d.length;j+=8)mx=Math.max(mx,Math.abs(d[j]));r.peaks.push(mx)}ac.close&&ac.close()}
-  const x=c.getContext('2d'),W=c.width=c.clientWidth*devicePixelRatio,H=c.height=c.clientHeight*devicePixelRatio,mx=Math.max(...r.peaks,.01);x.fillStyle=getComputedStyle(document.body).getPropertyValue('--accent');const bw=W/r.peaks.length;r.peaks.forEach((p,k)=>{const h=Math.max(2,p/mx*H*.85);x.fillRect(k*bw+1,(H-h)/2,bw-2,h)})}catch(e){}}
+  const x=c.getContext('2d'),W=c.width=c.clientWidth*devicePixelRatio,H=c.height=c.clientHeight*devicePixelRatio,mx=Math.max(...r.peaks,.01);x.fillStyle=getComputedStyle(document.body).getPropertyValue('--seal');const bw=W/r.peaks.length;r.peaks.forEach((p,k)=>{const h=Math.max(2,p/mx*H*.85);x.fillRect(k*bw+1,(H-h)/2,bw-2,h)})}catch(e){}}
 
 /* ---------- lock screen / background ---------- */
 function updSession(){const ms=navigator.mediaSession;if(!ms)return;try{ms.playbackState=st.playing?'playing':'paused'}catch(e){}}
@@ -424,7 +468,11 @@ addEventListener('keydown',e=>{
      e.target.closest?.('input,textarea,select,audio[controls],video[controls],[role="slider"]'))return;
   if(e.code==='Space'&&e.target.closest?.('button,a[href],summary,[role="button"],[role="link"]'))return;
   if(e.code==='Space'){e.preventDefault();$('#bPlay').click()}else if(e.key==='ArrowLeft')$('#bPrev').click();else if(e.key==='ArrowRight')$('#bNext').click();else if(e.key==='r')$('#bRep').click()});
-new ResizeObserver(()=>{document.documentElement.style.setProperty('--stage-h',topH()+'px');document.documentElement.style.setProperty('--bar-h',barH()+'px')}).observe($('#stage'));
+// Follow the active line after a font swap, rotation or a change in player height.
+const layoutObserver=new ResizeObserver(followCurrent);
+layoutObserver.observe($('.lgrid'));
+layoutObserver.observe($('#sents'));
+new ResizeObserver(centerSegment).observe($('#segs'));
 
 /* boot */
 if('scrollRestoration' in history)history.scrollRestoration='manual';
