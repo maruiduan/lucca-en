@@ -11,6 +11,7 @@ function saveP(){const warned=LS.temporary(PK),ok=LS.set(PK,P);
 const STEPS=[['盲听','01'],['听写','02'],['精读','03'],['跟读','04'],['复述','05']];
 const HIDE_STEPS=[0,1,4];           /* transcript covered in these steps */
 const RATES=[1,0.75,0.5];
+const playIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8z"/></svg>';
 const st={seg:Number.isInteger(P.seg)&&P.seg>=0&&P.seg<SEG.length?P.seg:0,step:Number.isInteger(P.step)&&P.step>=0&&P.step<STEPS.length?P.step:0,sub:'bi',rate:RATES.includes(P.rate)?P.rate:1,repeat:false,loopId:null,a:null,b:null,stopAt:null,onStop:null,
   cur:-1,follow:true,dictId:null,shId:null,playing:false,comparing:false,peekAll:false,sheet:null,resume:false,listenFrom:null,interactionVersion:0};
 let M=null,mediaReady=false;
@@ -19,7 +20,7 @@ const seg=()=>SEG[st.seg];
 const segIds=g=>{const r=[];for(let i=g.from;i<=g.to;i++)r.push(i);return r};
 const wide=()=>matchMedia('(min-width:1024px)').matches;
 const transcriptPane=()=>wide()?$('.colR'):$('.lgrid');
-const scrollBehavior=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+const scrollBehavior=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 
 /* ---------- media ---------- */
 const qs=new URLSearchParams(location.search);
@@ -303,7 +304,6 @@ function nextBar(k){const g=seg(),last=st.seg>=SEG.length-1;
   return '<div class="nextbar"><button class="btn ok big" id="nextStep">'+(last?'完成最后一段':'完成本段，下一段 · '+esc(SEG[st.seg+1].zh)+' →')+'</button></div>'}
 function bindNext(k){$('#nextStep').onclick=()=>{pause();window.speechSynthesis?.cancel();markDone(k,false);
   if(k<4){selStep(k+1)}else if(st.seg<SEG.length-1){toast('第 '+seg().n+' 段完成！');selSeg(st.seg+1)}else{resetLoops();toast('全部 '+SEG.length+' 段都学完了！去生词本复习吧');renderSegs()}}}
-const playIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8z"/></svg>';
 function renderPanel(){const g=seg(),k=st.step,el=$('#panel');
   const head=(t,how)=>'<h2>'+t+'<span class="pos">第 '+g.n+' 段 · 步骤 '+(k+1)+'/5</span></h2><div class="how">'+how+'</div>';
   if(k===0){const n=P.listens[g.n]||0;

@@ -19,6 +19,13 @@ async function contrast(page, text, surface) {
   assert.ok(ratio >= 4.5, text + ' contrast ' + ratio);
 }
 
+async function singleLine(page, selector) {
+  const fits = await page.locator(selector).evaluate(el =>
+    el.clientWidth > 0 && el.scrollWidth <= el.clientWidth &&
+    el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)));
+  assert.ok(fits, selector + ' must fit on one line at ' + page.viewportSize().width);
+}
+
 async function courses(page, done) {
   assert.equal(await page.locator('h2.sec').count(), 1);
   const links = await page.locator('#list a').evaluateAll(els => els.map(a => a.pathname));
@@ -155,6 +162,17 @@ async function study(page) {
     assert.equal(await page.isVisible('#s0 .t-en'), mode !== 'zh');
     assert.equal(await page.isVisible('#s0 .t-zh'), mode !== 'en');
   }
+  const word = page.locator('#s0 .w.v').first();
+  await word.hover();
+  // Opening the modal makes the transcript inert, so exercise the combined state here.
+  await word.evaluate(el => el.classList.add('sel'));
+  await contrast(page, '#s0 .w.sel:hover', '#s0 .w.sel:hover');
+  await word.evaluate(el => el.classList.remove('sel'));
+  await page.mouse.down();
+  await contrast(page, '#s0 .w:hover:active', '#s0 .w:hover:active');
+  await page.mouse.up();
+  await contrast(page, '#s0 .w.sel', '#s0 .w.sel');
+  await page.click('#shX');
   await page.click('#s3 .tm');
   await atSentence(page, 3);
   await page.click('#bPlay');
@@ -177,8 +195,31 @@ async function study(page) {
   assert.equal(await tab.locator('.spk svg[aria-hidden="true"]').count(), 2);
   await tab.click('#flip');
   assert.match(await tab.innerText('#back'), /毕业典礼/);
+  assert.match(await tab.innerText('#back .ctx'), /原句/);
+  await tab.setViewportSize({width:320, height:640});
+  await tab.evaluate(() => document.fonts.ready);
+  await singleLine(tab, '.vrow .wd');
+  await singleLine(tab, '.vrow .due');
   await tab.close();
   console.log('PASS dictation, subtitles, seek, reload, progress and vocabulary in a second tab');
+}
+
+async function segmentLabels(page) {
+  await page.goto('/cuddy/?src=mock');
+  await page.evaluate(() => {
+    __lesson.P.done[11] = [1,1,1,1,1];
+    __lesson.P.done[12] = [1,1,1,0,0];
+    __lesson.selSeg(11);
+  });
+  await page.click('#bSegs');
+  for (const width of [320,360,1200]) {
+    await page.setViewportSize({width, height:800});
+    await singleLine(page, '#segNo');
+    await singleLine(page, '#tbSeg');
+    await singleLine(page, '#segs .all em');
+    await singleLine(page, '.seglist .on em');
+  }
+  console.log('PASS segment selector, completion and progress labels');
 }
 
 async function layouts(page) {
@@ -260,4 +301,5 @@ run(async page => {
   console.log('PASS homepage navigation and MP3 metadata for all five lessons');
   await layouts(page);
   await corrupt(page);
+  await segmentLabels(page);
 }).catch(e => {console.error(e); process.exitCode=1;});

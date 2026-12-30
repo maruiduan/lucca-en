@@ -42,13 +42,14 @@ def source(cache, name):
 
 
 def characters():
-    # Dictation accepts every printable ASCII character, independent of the speeches.
-    english = [string.ascii_letters, string.digits, string.punctuation, " ’‘·"]
+    # Cover printable ASCII and smart quotes even if absent from the speeches.
+    english = [string.ascii_letters, string.digits, string.punctuation, " ’‘“”·"]
     titles = []
-    for path in sorted(SITE.rglob("index.html")):
+    for path in sorted(SITE.rglob("*.html")):
         page = SitePage(path.read_text(encoding="utf-8"))
-        if not page.title or (path.with_name("data.js").exists() and not page.byline):
-            raise ValueError(f"Missing heading or lesson byline in {path}")
+        if path.name == "index.html":
+            if not page.title or (path.with_name("data.js").exists() and not page.byline):
+                raise ValueError(f"Missing heading or lesson byline in {path}")
         titles.append(page.title)
         english.append(page.byline)
         if path == SITE / "index.html":
