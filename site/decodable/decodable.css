@@ -1,0 +1,249 @@
+:root {
+  color-scheme: only light;
+  --book-title: Georgia, "Times New Roman", var(--title);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper:#fbf8f0; --surface:#fffdf8; --tint:#f1ecdd;
+    --ink:#24221e; --soft:#4b4942; --muted:#625c52;
+    --seal:#9b3325; --jade:#245e52; --ochre:#835118;
+    --rule:#ddd6c7; --edge:#8b8170;
+  }
+}
+
+.library { max-width:69rem; padding-block:14px 42px }
+.crumb { border-bottom:1px solid var(--rule); padding-bottom:9px; margin-bottom:0; font-size:.9375rem }
+.crumb .home { font-size:1rem }
+.crumb .back, #guide-open {
+  margin-left:auto; display:inline-flex; align-items:center; min-height:44px;
+  color:var(--seal); font-weight:500; gap:6px;
+}
+.crumb a, button { border-radius:4px }
+.painting, .bookplate { display:block; stroke:none; width:100%; height:auto }
+.masthead {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:12px; padding:24px 2.3% 24px 0; border-bottom:1px solid var(--ink);
+}
+.masthead h1 { font-size:clamp(1.8rem,4.6vw,2.875rem); letter-spacing:.06em }
+.masthead p { color:var(--seal); font:italic 1.45rem/1.35 var(--book-title); margin-top:6px }
+.bookplate { width:23%; max-width:14.5rem }
+
+/* The stage heading sits in the margin like a chapter number. */
+.stage {
+  display:grid; grid-template-columns:minmax(0, .63fr) repeat(2,minmax(0,1fr)); gap:clamp(16px,2.4vw,32px);
+  border-bottom:1px solid var(--rule); padding-block:30px;
+}
+.stage header { padding-top:8px }
+.edition { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:.875rem }
+.edition span:first-child {
+  font:600 .85rem/1.4 var(--book-title); text-transform:uppercase; color:var(--seal); letter-spacing:.12em;
+}
+.edition span+span { border-left:1px solid var(--rule); line-height:1; padding-left:12px }
+.stage h2, #guide h2 { font:400 1.875rem/1.35 var(--title); margin:16px 0 }
+.stage h2 span { display:block; font:italic 1.1875rem/1.4 var(--book-title); color:var(--muted); margin-top:2px }
+.stage header p { font:1rem/1.55 var(--english); color:var(--jade) }
+.book {
+  position:relative; color:inherit; background:var(--surface); text-decoration:none;
+  border:1px solid var(--rule); border-radius:3px 8px 8px 3px;
+  box-shadow:0 3px var(--surface),0 4px var(--rule),0 7px 9px #53371d0a;
+  overflow:hidden; transition:transform .18s ease;
+}
+.book::before {
+  content:""; position:absolute; z-index:1; inset:0 auto 0 0; width:11px;
+  background:var(--seal); border-right:1px solid #3928134a; box-shadow:3px 0 #3829110c;
+}
+.stage:nth-child(even) .book::before, .stage:nth-child(odd) .book:last-child::before { background:var(--jade) }
+.stage:nth-child(even) .book:last-child::before, .stage:nth-child(3) .book::before { background:#b0722e }
+.book::after {
+  content:""; position:absolute; left:7px; top:0; bottom:0; border-right:1px dashed #fffdf862;
+}
+.book-cover { aspect-ratio:1.8; position:relative; background:var(--tint); margin-left:11px }
+.book-cover .painting { position:absolute; inset:0; height:100% }
+.caption { padding:14px 42px 17px 30px; position:relative }
+.caption h3 { font:400 1.48rem/1.23 var(--book-title); text-wrap:balance }
+.caption p { color:var(--muted); margin-top:5px; font-size:var(--small); line-height:1.55 }
+.caption svg { position:absolute; right:16px; top:18px; width:20px; height:20px; color:var(--seal) }
+.stamp {
+  position:absolute; right:13px; top:14px; transform:rotate(9deg);
+  display:grid; place-items:center; padding:6px 9px;
+  color:var(--seal); background:#fff9eaea; border:2px solid; outline:1px solid; outline-offset:-5px;
+  border-radius:5px; font:600 1rem/1.4 var(--title); letter-spacing:.08em;
+}
+.stamp span { font:italic .83rem/1.15 var(--book-title); letter-spacing:.03em }
+#guide {
+  margin:auto; width:min(calc(100% - 32px),28rem); padding:26px; border:1px solid var(--edge);
+  background:var(--surface); color:var(--ink); border-radius:8px;
+}
+#guide::backdrop { background:#24221e69 }
+#guide h2 { font-size:1.55rem; margin:0 0 12px }
+#guide h3 { font-size:1rem; color:var(--seal); margin:18px 0 4px }
+#guide p { line-height:1.8; color:var(--soft); margin-top:4px }
+#guide button { position:absolute; right:14px; top:14px; width:44px; height:44px; display:grid; place-items:center }
+
+/* Reading spread */
+.book-head { display:flex; align-items:center; gap:20px; justify-content:space-between; padding:26px 0 }
+#book-title { font:400 clamp(1.75rem,3.1vw,2.45rem)/1.2 var(--book-title); letter-spacing:0; text-wrap:balance }
+.warmup { display:grid; gap:5px; font-size:.875rem; color:var(--muted) }
+.warmup > div { display:grid; grid-template-columns:7em 1fr; align-items:center; gap:12px }
+.warmup > div > span { text-align:right }
+.warmup [lang] { display:flex; gap:5px; flex-wrap:wrap }
+.word {
+  font:inherit; color:var(--ink); white-space:nowrap; position:relative;
+  vertical-align:baseline; border-radius:5px; user-select:none; -webkit-user-select:none;
+}
+.warmup .word {
+  min-width:38px; min-height:38px; padding:1px 10px;
+  border-radius:6px; background:var(--surface); border:1px solid var(--rule); font:1.125rem/1.55 var(--english);
+}
+#focus .word { border-color:#c8d4be; background:#eff3e7; color:var(--jade) }
+.spread {
+  position:relative; isolation:isolate; display:grid; grid-template-columns:1fr 1fr;
+  background:var(--surface); border:1px solid var(--rule); border-radius:9px;
+  box-shadow:0 4px var(--surface),0 5px var(--rule),0 10px 16px #53371d09;
+  touch-action:pan-y pinch-zoom;
+}
+.picture { position:relative; margin:clamp(16px,2.1vw,30px); align-self:center }
+.picture .painting { aspect-ratio:3/2; border-radius:4px }
+.picture .stamp { font-size:1.25rem; padding:8px 12px; right:20px; top:20px }
+.picture .stamp span { font-size:1rem }
+.leaf {
+  min-width:0; display:flex; flex-direction:column; padding:26px clamp(16px,2vw,28px) 18px;
+  border-left:1px solid var(--rule); box-shadow:-4px 0 #f7f1e84a,4px 0 #f7f1e84a inset;
+}
+.passage {
+  flex:1; display:grid; align-content:center; text-align:center;
+  font:400 clamp(1.9rem, 2.82vw, 2.5rem)/1.62 var(--english); font-synthesis:none;
+  padding:16px 0 22px;
+}
+.passage p { text-wrap:balance }
+.passage .word { min-width:24px; padding:0 .024em }
+#reader .word.speaking, #reader #focus .word.speaking {
+  background:#fbe0a0; color:var(--ink); box-shadow:0 0 0 3px #fbe0a0;
+}
+.highlight .target {
+  color:var(--seal); text-decoration:underline; text-decoration-color:#c68669;
+  text-decoration-thickness:.07em; text-underline-offset:.12em;
+}
+.highlight .silent { color:#746f65 }
+.pair { position:relative; display:inline-block }
+.bridge { display:none }
+.highlight .bridge {
+  display:block; position:absolute; top:.03em; height:.34em; left:11%; width:78%;
+  color:var(--seal); stroke-width:2.2; overflow:visible;
+}
+.controls, .speed, .controls button, .turn, .turn button, .turn a {
+  display:flex; align-items:center; justify-content:center;
+}
+.controls {
+  border-top:1px solid var(--rule); padding-top:14px; gap:8px; flex-wrap:wrap;
+  font-size:.9375rem; color:var(--muted);
+}
+.controls button { gap:5px; min-height:44px }
+#read { padding:0 10px; color:var(--seal); font-weight:600; background:#f8ebe3 }
+#read svg { width:21px; height:21px }
+#read[aria-pressed=true] { color:var(--surface); background:var(--seal) }
+.speed { padding:2px; background:var(--tint); border-radius:6px }
+.speed button { min-width:46px; min-height:40px; padding-inline:6px }
+#reader .speed [aria-pressed=true] { color:var(--ink); background:var(--surface); box-shadow:0 1px 2px #50391b25 }
+#phonics { margin-left:auto; padding-inline:2px; color:var(--ink) }
+.switch { width:34px; height:20px; padding:3px; border-radius:12px; background:var(--edge) }
+.switch::before {
+  content:""; display:block; width:14px; height:14px; border-radius:50%;
+  background:white; transition:transform .16s ease;
+}
+#phonics[aria-pressed=true] .switch { background:var(--jade) }
+#phonics[aria-pressed=true] .switch::before { transform:translateX(14px) }
+.turn { margin:30px auto 0; justify-content:space-between; gap:6px; font-size:1.0625rem }
+.turn button, .turn a {
+  border:1px solid var(--seal);
+  border-radius:7px; gap:10px; min-width:8.25rem; min-height:54px; text-decoration:none;
+}
+.turn svg { width:22px; height:22px }
+#prev { background:var(--surface); color:var(--seal) }
+#next, #return { background:var(--seal); color:var(--surface) }
+#counter { font:1.25rem/1.5 var(--english); font-variant-numeric:tabular-nums; color:var(--soft) }
+.tip { font-size:.875rem; text-align:center; color:var(--muted); margin-top:20px }
+
+@media (hover:hover) and (pointer:fine) {
+  .book:hover { transform:translateY(-3px) }
+  .book:hover h3, #guide-open:hover { color:var(--seal); text-decoration:underline }
+  #reader .word:not(.speaking):hover, #focus .word:not(.speaking):hover { background:#f9eccb }
+  .turn :is(a,button:enabled):hover, .controls button:hover { filter:brightness(.93) }
+}
+
+@media (max-width:60rem) {
+  .stage { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; padding-block:26px }
+  .stage header { display:flex; grid-column:1/-1; align-items:center; gap:14px; padding:0 }
+  .edition { display:contents }
+  .edition span+span { order:3; margin-left:auto; border:0; padding:0 }
+  .stage h2 { font-size:1.375rem; margin:0 }
+  .stage h2 span { display:inline; margin-left:10px; font-size:1.125rem }
+  .stage header p { display:none }
+  .caption h3 { font-size:1.3rem }
+  .book-head { flex-direction:column; gap:16px; padding-block:18px }
+  .warmup { align-self:center }
+  .controls { font-size:.875rem; gap:6px }
+  .speed button { min-width:40px; padding-inline:4px }
+}
+@media (max-width:49rem) {
+  .library { padding-top:6px; padding-bottom:24px }
+  .crumb { padding-bottom:5px; gap:7px; font-size:.875rem }
+  .crumb .home { font-size:.9375rem; gap:6px }
+  .masthead { padding:24px 0; gap:4px }
+  .masthead p { font-size:clamp(1rem,3.8vw,1.32rem) }
+  .bookplate { width:28% }
+  .spread { display:block; max-width:34rem; margin:auto }
+  .picture { margin:14px 14px 0 }
+  .leaf { box-shadow:none; border:0; padding:0 14px 12px }
+  .passage { font-size:clamp(1.75rem,8.2vw,2.2rem); min-height:calc(3.24em + 31px); padding:13px 0 18px }
+  .controls { justify-content:space-between; padding-top:10px }
+  #phonics { margin-left:0 }
+  .turn { max-width:34rem; margin-top:24px }
+  .turn button, .turn a { min-width:7rem; gap:7px }
+  .tip { margin-top:14px }
+}
+@media (max-width:36rem) {
+  .masthead h1 { font-size:clamp(1.65rem,7.6vw,2.2rem); letter-spacing:.02em }
+  .stage { gap:13px 12px; padding:21px 0 26px }
+  .stage header { gap:9px }
+  .edition span:first-child { font-size:.75rem; letter-spacing:.06em }
+  .edition span+span { font-size:.8125rem }
+  .stage h2 { font-size:1.16rem }
+  .stage h2 span { font-size:.94rem; margin-left:6px }
+  .book-cover { margin-left:7px; aspect-ratio:1.28 }
+  .book::before { width:7px }
+  .book::after { left:4px }
+  .caption { padding:10px 8px 12px 16px }
+  .caption h3 { font-size:clamp(1.08rem,4.6vw,1.25rem); line-height:1.18; min-height:2.36em;
+    display:grid; align-items:center }
+  .caption p { font-size:.8125rem; line-height:1.5; text-wrap:pretty }
+  .caption svg { display:none }
+  .stamp { top:8px; right:8px; font-size:.875rem }
+  .book-head { padding:14px 0; gap:12px }
+  #book-title { font-size:1.68rem }
+  .warmup { width:100%; gap:4px; font-size:.82rem }
+  .warmup > div { gap:7px; grid-template-columns:auto minmax(0,1fr) }
+  .warmup > div > span { text-align:left }
+  .warmup [lang] { gap:4px }
+  .warmup .word { min-width:31px; min-height:36px; font-size:1.02rem; padding:0 7px }
+  #sight:has(:nth-child(8)) .word { padding-inline:5px }
+  .picture { margin:11px 11px 0 }
+  .picture .stamp { top:10px; right:10px; font-size:1rem; padding:6px 8px }
+  .picture .stamp span { font-size:.8rem }
+  .leaf { padding-inline:10px }
+  #read { padding:0 8px }
+}
+@media (max-width:23.5rem) {
+  .library { padding-inline:10px }
+  .crumb, .crumb .home { font-size:.8125rem; gap:5px }
+  .stage { column-gap:9px }
+  .stage header { gap:6px }
+  .stage h2 span { font-size:.85rem }
+  .warmup .word { padding:0 5px; font-size:.96rem }
+  .controls { font-size:.8125rem; gap:3px }
+  #read { padding-inline:4px }
+  #read svg { width:17px }
+  .controls button { gap:3px }
+  .speed button { min-width:36px }
+  .turn button, .turn a { min-width:6.25rem }
+}

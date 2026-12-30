@@ -116,8 +116,18 @@ h1,.item h3 { font:400 1.875rem/1.35 var(--title); letter-spacing:.04em; font-sy
 .bar { display:flex; gap:2px; margin-top:4px; height:4px }
 .bar i { flex:1; background:var(--rule) }
 .bar span { display:block; background:var(--jade); height:100% }
-.item:active { background:var(--tint) }
+.item:active,.storybook-link:active { background:var(--tint) }
+.storybook-link {
+ display:flex; align-items:center; gap:14px; margin-top:24px; padding:16px;
+ background:var(--surface); border:1px solid var(--rule); border-left:3px solid var(--seal);
+ color:var(--ink); text-decoration:none; font:1.15rem/1.5 var(--title);
+}
+.storybook-link svg { color:var(--seal) }
+.storybook-link svg:last-child { margin-left:auto; width:20px }
+.storybook-link span { display:inline-block; font:1rem/1.4 var(--english); color:var(--seal) }
+.storybook-link p { margin-top:4px; font:var(--small)/1.6 var(--ui); color:var(--muted) }
 @media (hover:hover) and (pointer:fine) {
+ .storybook-link:hover { border-color:var(--seal) }
  .item:hover h3,.crumb a:hover { color:var(--seal); text-decoration:underline; text-underline-offset:.2em }
 }
 @media (max-width:22rem) {

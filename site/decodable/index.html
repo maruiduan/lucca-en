@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#fbf8f0">
+  <title>自然拼读小绘本 · Decodable Phonics Storybooks</title>
+  <meta name="description" content="从短元音到元音组合，五个阶段，十本自然拼读可解码小绘本。点读单词，慢速听故事，和孩子一起读。">
+  <link rel="canonical" href="https://en.lucca.top/decodable/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/en.css">
+  <link rel="stylesheet" href="decodable.css">
+  <script defer src="../assets/core.js"></script>
+  <script defer src="books.js"></script>
+  <script defer src="art.js"></script>
+  <script defer src="reader.js"></script>
+</head>
+<body>
+<main class="wrap library">
+  <nav class="crumb" aria-label="网站导航">
+    <a class="home" href="../" aria-label="回英语首页"><span class="seal" aria-hidden="true">L</span>lucca 英语</a>
+    <span aria-hidden="true">/</span><span id="location">绘本书架</span>
+    <button id="guide-open" type="button" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>共读指南
+    </button>
+    <a class="back" href="./" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h4v16H3zM8 6h4v14H8zM14 5l4-1 4 15-4 1z"/></svg>回书架
+    </a>
+  </nav>
+
+  <section id="shelf" aria-labelledby="shelf-title">
+    <header class="masthead">
+      <div>
+        <h1 id="shelf-title">自然拼读小绘本</h1>
+        <p lang="en">Decodable Phonics Storybooks</p>
+      </div>
+      <svg class="bookplate" viewBox="0 0 260 132" fill="none" aria-hidden="true">
+        <!-- A robin perched on three clothbound books. -->
+        <ellipse cx="137" cy="121" rx="116" ry="5" fill="#e9e1cf"/>
+        <g stroke="#557359" stroke-width="2.5">
+          <path d="M179 115q18-42 59-68m-22 20 4-31m-17 44 41-9M11 70q30 11 52 42m-25-25-11-27m17 32-27 3"/>
+        </g>
+        <g fill="#718863">
+          <path d="M223 60q9-34 31-29-5 21-31 29M219 48q-17-12-3-33 13 17 3 33M226 74q13-16 29-6-8 13-29 6M201 84q-15-15-6-33 15 7 6 33M32 79Q4 79 3 60q20-2 29 19M29 67q-10-21 4-26 10 12-4 26M33 93Q15 109 3 98q5-12 30-5"/>
+        </g>
+        <path fill="#dba344" d="M58 23q1 12 10 13-9 1-10 13-1-12-10-13 9-1 10-13m112-18q0 9 8 10-8 1-8 10-1-9-8-10 7-1 8-10m18 24q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7"/>
+        <path fill="#396253" d="M62 99h151v22H62q-15-11 0-22"/>
+        <path fill="#f8e9c9" d="M113 103h100q-3 7 0 14H113q-6-7 0-14"/>
+        <path stroke="#d0b68f" d="M117 109h90m-78 5h72"/>
+        <path fill="#d99b38" d="M45 83h142q13 10 0 18H45z"/>
+        <path fill="#fff2d2" d="M45 86h91v12H45q5-6 0-12"/>
+        <path fill="#a13c27" d="M80 63h125v21H80q-16-10 0-21"/>
+        <path fill="#f9e9cd" d="M122 66h83q-4 8 0 15h-83q-7-7 0-15"/>
+        <path stroke="#d0b68f" d="M127 72h72m-66 5h60M52 92h80"/>
+        <path stroke="#f0c978" stroke-width="3" d="M82 103v14m6-14v14m2-50v13m6-13v13"/>
+        <path fill="#9b3325" d="M167 75h11v20l-5-4-6 4z"/>
+        <path stroke="#563a2f" stroke-width="2.4" d="M109 47l-4 16m17-14 4 14"/>
+        <path fill="#475c54" d="M84 28C90-8 124-1 131 23q11 12 37 1l-18 15 14 8-29-2q-27 36-51-17"/>
+        <path fill="#cb5534" d="M86 24q20-4 23 15t20 10C104 72 80 44 86 24"/>
+        <path fill="#25352e" d="M110 26q22-5 31 14-24 5-31-14"/>
+        <path fill="#b07d32" d="M86 22l-13 5 13 3"/>
+        <circle cx="95" cy="18" r="3.1" fill="#fff7df"/>
+      </svg>
+    </header>
+    <div id="stages"></div>
+    <noscript>请开启 JavaScript 以打开绘本。</noscript>
+    <footer class="foot">读完的印章会保存在这台设备的浏览器里。</footer>
+  </section>
+
+  <section id="reader" aria-labelledby="book-title" hidden>
+    <header class="book-head">
+      <h1 id="book-title" lang="en"></h1>
+      <div class="warmup" aria-label="读前热身">
+        <div><span>本册重点拼读词</span><div id="focus" lang="en"></div></div>
+        <div><span>高频词</span><div id="sight" lang="en"></div></div>
+      </div>
+    </header>
+    <article class="spread" aria-label="绘本内页">
+      <div class="picture" id="picture"></div>
+      <div class="leaf">
+        <div class="passage" lang="en" id="story"></div>
+        <div class="controls">
+          <button id="read" type="button" aria-label="朗读本页" aria-pressed="false"></button>
+          <div class="speed" role="group" aria-label="朗读速度">
+            <button type="button" data-rate="0.76" aria-pressed="true">慢速</button>
+            <button type="button" data-rate="1" aria-pressed="false">正常</button>
+          </div>
+          <button id="phonics" type="button" aria-pressed="false">拼读高亮<span class="switch" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </article>
+    <nav class="turn" aria-label="翻页">
+      <button id="prev" type="button" aria-keyshortcuts="ArrowLeft">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4l7-7M4 12l7 7"/></svg>上一页
+      </button>
+      <span id="counter" aria-live="polite" aria-atomic="true"></span>
+      <button id="next" type="button" aria-keyshortcuts="ArrowRight">
+        下一页<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16l-7-7m7 7-7 7"/></svg>
+      </button>
+      <a id="return" href="./" hidden>回书架<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h4v16H3zM8 6h4v14H8zM14 5l4-1 4 15-4 1z"/></svg></a>
+    </nav>
+    <p class="tip">点一点单词听发音，左右滑动或按方向键翻页。</p>
+  </section>
+</main>
+<dialog id="guide" aria-labelledby="guide-title">
+  <form method="dialog"><button aria-label="关闭共读指南"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button></form>
+  <h2 id="guide-title">亲子共读指南</h2>
+  <p>第 4 到 8 周，每周一个阶段，两本小书。先一起看看封面，猜猜故事里会发生什么。</p>
+  <h3>读前，点一点</h3>
+  <p>试着拼出本册的重点词。高频词可以先听一听，把它当作一个整体来认。</p>
+  <h3>读时，慢慢来</h3>
+  <p>让孩子先自己读。遇到生词，点一下就能听发音。打开「拼读高亮」，看看这一周学的字母藏在哪里。</p>
+  <p>也可以慢速听一页，再一起读一遍。设备没有英语语音时，单词仍会依次亮起。</p>
+  <h3>读完，聊一聊</h3>
+  <p>翻到最后一页就能盖章。挑一幅最喜欢的图，让孩子讲讲自己的发现吧。</p>
+</dialog>
+</body>
+</html>
